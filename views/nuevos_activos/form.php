@@ -56,8 +56,9 @@ $catSel = $isEdit ? ($activo['id_categoria'] ?? '') : ((int)($_GET['categoria'] 
                 document.addEventListener('DOMContentLoaded', toggleAlmacen);
                 </script>
                 <div class="form-group">
-                    <label>Código Activo Fijo <span class="required">*</span></label>
-                    <input type="text" name="codigo" value="<?php echo htmlspecialchars($activo['codigo'] ?? ''); ?>" required placeholder="Ej: PC-001 o 00234">
+                    <label>Código Activo Fijo</label>
+                    <input type="text" name="codigo" id="codigoActivoFijo" value="<?php echo htmlspecialchars($activo['codigo'] ?? ''); ?>" placeholder="Ej: PC-001 o 00234 (se genera automático si se deja vacío)">
+                    <small class="text-muted">Si se deja vacío, el sistema genera automáticamente el código con las iniciales de la dirección asignada, el año y el ID (p.ej. FIN-2026-147).</small>
                 </div>
                 <div class="form-group">
                     <label>Código Serial</label>

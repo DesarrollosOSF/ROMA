@@ -91,7 +91,7 @@
                 <li class="nav-item-dropdown">
                     <a href="<?php echo BASE_URL; ?>index.php?action=nuevos_activos"
                        class="<?php echo (isset($_GET['action']) && $_GET['action'] === 'nuevos_activos') ? 'active' : ''; ?>">
-                        <i class="fas fa-boxes"></i> Nuevos Activos
+                        <i class="fas fa-boxes"></i> Administración Activos
                         <i class="fas fa-chevron-down dropdown-icon"></i>
                     </a>
                     <ul class="dropdown-menu">

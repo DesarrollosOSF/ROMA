@@ -360,6 +360,13 @@ class NuevoActivo {
     public function crear() {
         // Los 5 campos nuevos solo se incluyen si la migración ya fue aplicada
         $conNuevos = $this->tieneColumna('fecha_ingreso');
+        // Si el código no se proporciona, se genera automáticamente
+        // (iniciales de la dirección asignada + año + ID del activo)
+        $autoCodigo = (trim((string)$this->codigo) === '');
+        if ($autoCodigo) {
+            // Valor provisional (código temporal) mientras se inserta; luego se reemplaza por el definitivo
+            $this->codigo = 'TMP-' . date('Y') . '-' . strtoupper(md5(uniqid() . microtime(), false));
+        }
         $conTrab = $this->tieneColumna('id_trabajador');
         $conRespSec = $this->tieneColumna('responsable_secundario');
         $conRespGen = $this->tieneColumna('responsable_general');
@@ -406,6 +413,20 @@ class NuevoActivo {
         $s->bindValue(':u', $this->usuario_creacion ?: null, $this->usuario_creacion ? PDO::PARAM_INT : PDO::PARAM_STR);
         $s->execute();
         $this->id_nuevo_activo = (int)$this->conn->lastInsertId();
+        if ($autoCodigo) {
+            // Código fijo automático: iniciales de la dirección asignada + año + ID del activo
+            $final = $this->generarCodigoFijo($this->id_nuevo_activo);
+            $this->codigo = $final;
+            try {
+                $sUpd = $this->conn->prepare("UPDATE {$this->table} SET codigo = :cod, usuario_actualizacion = :u WHERE id_nuevo_activo = :id");
+                $sUpd->bindValue(':cod', $final);
+                $sUpd->bindValue(':u', $this->usuario_creacion ?: null, $this->usuario_creacion ? PDO::PARAM_INT : PDO::PARAM_STR);
+                $sUpd->bindValue(':id', (int)$this->id_nuevo_activo, PDO::PARAM_INT);
+                $sUpd->execute();
+            } catch (Exception $e) {
+                error_log("NuevoActivo::crear (generacion codigo auto): " . $e->getMessage());
+            }
+        }
         $this->auditar('INSERT', $this->id_nuevo_activo, 'registro', null, trim($this->nombre) . ' | ' . trim($this->codigo));
         return true;
     }
@@ -687,6 +708,87 @@ class NuevoActivo {
             error_log("NuevoActivo::reportePorDireccion: " . $e->getMessage());
             return [];
         }
+    }
+
+        /**
+     * Genera la imagen PNG (código de barras Code 128 + número) para el sticker del activo.
+     * Devuelve el contenido binario de la imagen en formato PNG.
+     * Dibujado localmente con GD, sin librerías externas.
+     */
+    public function generarImagenCodigoBarras($codigo, $ancho = 300, $alto = 120) {
+        $texto = strtoupper(preg_replace('/[^A-Z0-9\-_]/', '', (string)$codigo));
+        if ($texto === '') $texto = '0';
+
+        // Tabla Code 128: 0-102 = valores, 103-105 = Start A/B/C, 106 = Stop
+        static $P = [
+            '212222','222122','222221','121223','121322','131222','122213','122312','132212','221213',
+            '221312','231212','112232','122132','122231','113222','123122','123221','223211','221132',
+            '221231','213212','223112','312131','311222','321122','321221','312212','322112','322211',
+            '212123','212321','232121','111323','131123','131321','112313','132113','132311','211313',
+            '231113','231311','112133','112331','132131','113123','113321','133121','313121','211331',
+            '231131','213113','213311','213131','311123','311321','331121','312113','312311','332111',
+            '314111','221411','431111','111224','111422','121124','121421','141122','141221','112214',
+            '112412','122114','122411','142112','142211','241211','221114','413111','241112','134111',
+            '111242','121142','121241','114212','124112','124211','411212','421112','421211','212141',
+            '214121','412121','111143','111341','131141','114113','114311','411113','411311','113141',
+            '114131','311141','411131','211412','211214','211232','2331112'
+        ];
+
+        // Subset B: valor = ASCII - 32
+        $valores = [104]; // Start B
+        $suma = 104;
+        $i = 1;
+        foreach (str_split($texto) as $ch) {
+            $v = ord($ch) - 32;
+            $valores[] = $v;
+            $suma += $v * $i;
+
+            $i++;
+        }
+        $valores[] = $suma % 103; // dígito de control
+        $valores[] = 106;         // Stop
+
+        $patron = '';
+        foreach ($valores as $v) $patron .= $P[$v];
+        $totalModulos = array_sum(array_map('intval', str_split($patron)));
+
+        $quiet = 10; // zona de respeto en módulos
+        $mod = 2;    // píxeles por módulo
+        $anchoImg = max((int)$ancho, ($totalModulos + 2 * $quiet) * $mod);
+        $altoImg  = max(80, (int)$alto);
+
+        $img = imagecreatetruecolor($anchoImg, $altoImg);
+        $fondo = imagecolorallocate($img, 255, 255, 255);
+        imagefill($img, 0, 0, $fondo);
+        $negro = imagecolorallocate($img, 0, 0, 0);
+
+        $altoBarras = max(40, (int)($altoImg * 0.55));
+        $yBarras = max(8, (int)(($altoImg - $altoBarras) / 2) - 8);
+
+        $x = (int)(($anchoImg - $totalModulos * $mod) / 2);
+        $esBarra = true;
+        foreach (str_split($patron) as $w) {
+            $px = (int)$w * $mod;
+            if ($esBarra) {
+                imagefilledrectangle($img, $x, $yBarras, $x + $px - 1, $yBarras + $altoBarras, $negro);
+            }
+            $x += $px;
+            $esBarra = !$esBarra;
+        }
+
+
+        // Número debajo de las barras
+        $font = 5;
+        $wTxt = strlen($texto) * imagefontwidth($font);
+        $xTxt = (int)(($anchoImg - $wTxt) / 2);
+        $yTxt = $altoImg - imagefontheight($font) - 6;
+        imagestring($img, $font, max(4, $xTxt), $yTxt, $texto, $negro);
+
+        ob_start();
+        imagepng($img, null, 0);
+        $data = ob_get_clean();
+        imagedestroy($img);
+        return $data;
     }
 
     public function existeCodigo($codigo, $excluirId = null) {

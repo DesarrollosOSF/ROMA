@@ -249,6 +249,29 @@ try {
                         $controller->index();
                     }
                     break;
+                case 'codigo_barras':
+                    if ($id) {
+                        $controller->codigoBarras($id);
+                    } else {
+                        $controller->index();
+                    }
+                    break;
+                case 'sticker_imprimir':
+                    if ($id) {
+                        $controller->stickerImprimir($id);
+                    } else {
+                        $controller->index();
+                    }
+                    break;
+                case 'enviar_dp':
+                    if ($id) {
+                        $host = trim((string)($_GET['host'] ?? '192.168.1.50'));
+                        $puerto = (int)($_GET['puerto'] ?? 9100);
+                        $controller->enviarDP($id, $host, $puerto);
+                    } else {
+                        $controller->index();
+                    }
+                    break;
                 case 'almacen':
                     $controller->almacen();
                     break;

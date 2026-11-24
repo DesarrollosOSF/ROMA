@@ -23,7 +23,7 @@ foreach (($reporte['porSede'] ?? []) as $s) {
 ?>
 
 <div class="page-header">
-    <h1><i class="fas fa-boxes"></i> Nuevos Activos</h1>
+    <h1><i class="fas fa-boxes"></i> Administración Activos</h1>
     <div class="header-actions">
         <?php if ($puedeGestionar): ?>
             <a href="<?php echo BASE_URL; ?>index.php?action=nuevos_activos&subaction=crear_categoria" class="btn btn-secondary">

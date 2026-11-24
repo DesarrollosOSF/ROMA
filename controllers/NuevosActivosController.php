@@ -171,6 +171,7 @@ class NuevosActivosController {
         $this->exigirGestion();
         $idCat = (int)($_POST['id_categoria'] ?? 0);
         $codigo = trim($_POST['codigo'] ?? '');
+        $autoCodigo = ($codigo === '');
         $nombre = trim($_POST['nombre'] ?? '');
         $estado = $_POST['estado'] ?? 'operativo';
         if ($idCat <= 0 || !$this->categorias->obtenerPorId($idCat)) {
@@ -179,14 +180,16 @@ class NuevosActivosController {
             header('Location: index.php?action=nuevos_activos&subaction=crear');
             exit;
         }
-        if ($codigo === '' || $nombre === '') {
-            $_SESSION['mensaje'] = 'Código y nombre son obligatorios.';
+        // El código es opcional: si viene vacío se genera automáticamente al crear el activo
+        // (iniciales de la dirección asignada + año + ID)
+        if ($nombre === '') {
+            $_SESSION['mensaje'] = 'El nombre es obligatorio.';
             $_SESSION['tipo_mensaje'] = 'error';
             header('Location: index.php?action=nuevos_activos&subaction=crear&categoria=' . $idCat);
             exit;
         }
         if (!array_key_exists($estado, NuevoActivo::estados())) $estado = 'operativo';
-        if ($this->modelo->existeCodigo($codigo)) {
+        if ($codigo !== '' && $this->modelo->existeCodigo($codigo)) {
             $_SESSION['mensaje'] = "El código '$codigo' ya existe.";
             $_SESSION['tipo_mensaje'] = 'error';
             header('Location: index.php?action=nuevos_activos&subaction=crear&categoria=' . $idCat);
@@ -235,7 +238,7 @@ class NuevosActivosController {
         try {
             $this->modelo->crear();
             $resAdj = $this->procesarAdjuntos($this->modelo->id_nuevo_activo);
-            $_SESSION['mensaje'] = 'Activo creado correctamente' . ($resAdj['subidos'] > 0 ? " ({$resAdj['subidos']} adjunto(s) cargados)" : '');
+            $_SESSION['mensaje'] = 'Activo creado correctamente' . ($autoCodigo ? ' con código generado automáticamente: ' . $this->modelo->codigo : '') . ($resAdj['subidos'] > 0 ? " ({$resAdj['subidos']} adjunto(s) cargados)" : '');
             if (!empty($resAdj['errores'])) {
                 $_SESSION['mensaje'] .= '. Adjuntos omitidos: ' . implode(' ', array_slice($resAdj['errores'], 0, 3));
             }
@@ -696,11 +699,12 @@ class NuevosActivosController {
             $nombre = $get('nombre');
             $estado = strtolower($get('estado'));
             if ($estado === '') $estado = 'operativo';
-            if ($nombre === '' || $codigo === '') {
+            if ($nombre === '') {
                 $resultado['errores']++;
-                $resultado['detalles'][] = "Línea $linea: código y nombre son obligatorios.";
+                $resultado['detalles'][] = "Línea $linea: el nombre es obligatorio.";
                 continue;
             }
+            // El código puede ir vacío: en ese caso se genera automáticamente al crear el activo
             if ($idCat === null) {
                 $resultado['errores']++;
                 $resultado['detalles'][] = "Línea $linea: grupo '$catRaw' no existe. Créelo primero en el panel.";
@@ -712,7 +716,7 @@ class NuevosActivosController {
                 continue;
             }
             $claveCod = strtolower($codigo);
-            if (isset($vistos[$claveCod]) || $this->modelo->existeCodigo($codigo)) {
+            if ($codigo !== '' && (isset($vistos[$claveCod]) || $this->modelo->existeCodigo($codigo))) {
                 $resultado['errores']++;
                 $resultado['detalles'][] = "Línea $linea: código '$codigo' duplicado.";
                 continue;
@@ -970,6 +974,121 @@ class NuevosActivosController {
             'resp_direccion' => trim($_POST['resp_direccion'] ?? ''),
         ];
         require_once __DIR__ . '/../views/nuevos_activos/formato_pdf.php';
+    }
+
+    /**
+     * Genera la imagen PNG con el código de barras (y el número) para imprimir el sticker del activo.
+     * GET: index.php?action=nuevos_activos&subaction=codigo_barras&id=<id>
+     */
+    public function codigoBarras($id = 0) {
+        $this->exigirVer();
+        $idActivo = (int)$id;
+        $activo = $idActivo > 0 ? $this->modelo->obtenerPorId($idActivo) : null;
+        $codigo = trim((string)($activo['codigo'] ?? ''));
+        if ($codigo === '' && !empty($_GET['codigo'])) {
+            $codigo = trim((string)$_GET['codigo']);
+        }
+        if ($codigo === '') {
+            http_response_code(404);
+            header('Content-Type: text/plain');
+            echo 'Código no encontrado.';
+            exit;
+        }
+        try {
+            $img = $this->modelo->generarImagenCodigoBarras($codigo, 360, 120);
+        } catch (Exception $e) {
+            http_response_code(500);
+            header('Content-Type: text/plain');
+            echo 'Error al generar código de barras: ' . $e->getMessage();
+            exit;
+        }
+        header('Content-Type: image/png');
+        header('Content-Disposition: inline; filename="sticker_' . md5($codigo) . '.png"');
+        echo $img;
+    }
+
+    /**
+     * Página de impresión del sticker: devuelve un HTML con la imagen del código de barras
+     * y un botón que dispara el diálogo de impresión del sistema operativo
+     * (así la Honeywell PC42t imprime directamente desde el botón de la aplicación).
+     * GET: index.php?action=nuevos_activos&subaction=sticker_imprimir&id=<id>
+     */
+    public function stickerImprimir($id = 0) {
+        $this->exigirVer();
+        $idActivo = (int)$id;
+        $activo = $idActivo > 0 ? $this->modelo->obtenerPorId($idActivo) : null;
+        $codigo = trim((string)($activo['codigo'] ?? ''));
+        if ($codigo === '') {
+            http_response_code(404);
+            header('Content-Type: text/plain');
+            echo 'Código no encontrado.';
+            exit;
+        }
+        $img = $this->modelo->generarImagenCodigoBarras($codigo, 360, 120);
+        $imgBase64 = base64_encode($img);
+        $html = '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">'
+            . '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">'
+            . '<title>Sticker - Codigo de Barras</title>'
+            . '<style>'
+            . 'html, body { margin:0; padding:0; background:#111111; }'
+            . 'body { display:flex; align-items:center; justify-content:center; min-height:100vh; }'
+            . 'img { max-width:100vw; max-height:100vh; object-fit:contain; }'
+            . '.print-btn { position:fixed; right:28px; bottom:28px; background:#2563eb; color:#fff; border:0; border-radius:10px; padding:14px 22px; font-size:16px; font-weight:700; cursor:pointer; box-shadow:0 8px 24px rgba(0,0,0,.45); }'
+            . '.print-btn:hover { background:#1d4ed8; }'
+            . '@media print { .print-btn { display:none !important; } }'
+            . '</style></head><body>'
+            . '<img src="data:image/png;base64,' . $imgBase64 . '" alt="Sticker codigo de barras" />'
+            . '<button id="btnPrintSticker" class="print-btn">Imprimir sticker</button>'
+            . '<script>'
+            . 'window.addEventListener("load", function () {'
+            . '  var b = document.getElementById("btnPrintSticker");'
+            . '  if (b) { b.addEventListener("click", function () { window.print(); }); }'
+            . '});'
+            . '</script>'
+            . '</body></html>';
+        header('Content-Type: text/html; charset=utf-8');
+        echo $html;
+    }
+
+    /**
+     * Envía el job de impresión directo (Lenguaje DP / Fingerprint) a la impresora Honeywell PC42t
+     * para el código de barras (Code 128) del activo. Se conecta por TCP (host/puerto).
+     * GET: index.php?action=nuevos_activos&subaction=enviar_dp&id=<id>&host=<ip>&puerto=<puerto>
+     */
+    public function enviarDP($id = 0, $host = '192.168.1.50', $puerto = 9100) {
+        $this->exigirVer();
+        $idActivo = (int)$id;
+        $activo = $idActivo > 0 ? $this->modelo->obtenerPorId($idActivo) : null;
+        $codigo = trim((string)($activo['codigo'] ?? ''));
+        if ($codigo === '') {
+            http_response_code(404);
+            header('Content-Type: text/plain');
+            echo 'Código no encontrado.';
+            exit;
+        }
+        // Job DP: comenzar transmisión (XA), posición (FO), datos (FD), fin campo (FS), terminar (XZ)
+        $x = 50;
+        $y = 50;
+        $cmd = "^XA" . "\r\n" . "^FO" . $x . "," . $y . "^FD" . $codigo . "^FS" . "\r\n" . "^XZ" . "\r\n";
+        $host = trim((string)$host);
+        $puerto = (int)$puerto;
+        if ($host === '' || $puerto <= 0) {
+            header('Content-Type: application/json');
+            echo json_encode(['ok' => false, 'error' => 'Parámetros de impresora no válidos. Use host y puerto.']);
+            exit;
+        }
+        $fp = @fsockopen($host, $puerto, 10, $errno, $errstr, 15);
+        if (!$fp) {
+            header('Content-Type: application/json');
+            echo json_encode(['ok' => false, 'error' => 'No se pudo conectar a la impresora: ' . $errstr]);
+            exit;
+        }
+        fwrite($fp, $cmd);
+        fflush($fp);
+        usleep(300000);
+        fclose($fp);
+        header('Content-Type: application/json');
+        echo json_encode(['ok' => true, 'printer' => 'Honeywell PC42t', 'codigo' => $codigo, 'host' => $host, 'puerto' => $puerto]);
     }
 
     /** Panel del Almacén: bodegas y activos con estado 'almacen' */
