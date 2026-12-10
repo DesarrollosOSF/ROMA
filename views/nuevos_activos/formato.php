@@ -194,7 +194,7 @@ $hoy = date('Y-m-d');
                                     <?php endforeach; ?>
                                 </select>
                             </td>
-                            <td><input type="text" name="mov_codigo[]" placeholder="Ej: PC-001" value="<?php echo htmlspecialchars($fm['codigo']); ?>"></td>
+                            <td><input type="text" name="mov_codigo[]" placeholder="Ej: SO-02-147" value="<?php echo htmlspecialchars($fm['codigo']); ?>"></td>
                             <td><input type="text" name="mov_est_ant[]" placeholder="Ej: Bueno" value="<?php echo htmlspecialchars($fm['est_ant']); ?>"></td>
                             <td><input type="text" name="mov_est_nuevo[]" placeholder="Ej: Regular" value="<?php echo htmlspecialchars($fm['est_nuevo']); ?>"></td>
                             <td><input type="text" name="mov_resp[]" placeholder="Responsable" value="<?php echo htmlspecialchars($fm['resp']); ?>"></td>
@@ -410,7 +410,7 @@ function filaMovimiento(m) {
     return '<tr class="mov-row">'
         + '<td><input type="date" name="mov_fecha[]" value="' + escHtml(m.fecha || '') + '"></td>'
         + '<td><select name="mov_tipo[]">' + opts + '</select></td>'
-        + '<td><input type="text" name="mov_codigo[]" placeholder="Ej: PC-001" value="' + escHtml(m.codigo || '') + '"></td>'
+        + '<td><input type="text" name="mov_codigo[]" placeholder="Ej: SO-02-147" value="' + escHtml(m.codigo || '') + '"></td>'
         + '<td><input type="text" name="mov_est_ant[]" placeholder="Ej: Bueno" value="' + escHtml(m.estado_anterior || '') + '"></td>'
         + '<td><input type="text" name="mov_est_nuevo[]" placeholder="Ej: Regular" value="' + escHtml(m.estado_nuevo || '') + '"></td>'
         + '<td><input type="text" name="mov_resp[]" placeholder="Responsable" value="' + escHtml(m.responsable || '') + '"></td>'

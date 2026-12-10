@@ -56,9 +56,9 @@ $catSel = $isEdit ? ($activo['id_categoria'] ?? '') : ((int)($_GET['categoria'] 
                 document.addEventListener('DOMContentLoaded', toggleAlmacen);
                 </script>
                 <div class="form-group">
-                    <label>Código Activo Fijo</label>
-                    <input type="text" name="codigo" id="codigoActivoFijo" value="<?php echo htmlspecialchars($activo['codigo'] ?? ''); ?>" placeholder="Ej: PC-001 o 00234 (se genera automático si se deja vacío)">
-                    <small class="text-muted">Si se deja vacío, el sistema genera automáticamente el código con las iniciales de la dirección asignada, el año y el ID (p.ej. FIN-2026-147).</small>
+                    <label>Código Activo Fijo <span class="required">*</span></label>
+                    <input type="text" name="codigo" id="codigoActivoFijo" value="<?php echo htmlspecialchars($activo['codigo'] ?? ''); ?>" placeholder="Ej: SO-02-147" <?php echo $isEdit ? 'required' : ''; ?>>
+                    <small class="text-muted">Código de barras <strong>obligatorio</strong>. Formato: <code>{ABREVIATURA_SEDE}-{NUMERO_AREA}-{ID}</code> (p.ej. <code>SO-02-147</code>). Para vehículos: <code>{ABREVIATURA_SEDE}-{NUMERO_AREA}-{PLACA}</code> (p.ej. <code>COL-04-BME178</code>), eliminando el ID del inventario. En creación, si se deja vacío el sistema genera el código automáticamente.</small>
                 </div>
                 <div class="form-group">
                     <label>Código Serial</label>

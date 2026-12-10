@@ -180,10 +180,19 @@ class NuevosActivosController {
             header('Location: index.php?action=nuevos_activos&subaction=crear');
             exit;
         }
-        // El código es opcional: si viene vacío se genera automáticamente al crear el activo
-        // (iniciales de la dirección asignada + año + ID)
+        // El código de inventario es obligatorio: si viene vacío se genera automáticamente
+        // al crear el activo con el formato {ABREVIATURA_SEDE}-{NUMERO_AREA}-{ID}
+        // (vehículo: {ABREVIATURA_SEDE}-{NUMERO_AREA}-{PLACA})
         if ($nombre === '') {
             $_SESSION['mensaje'] = 'El nombre es obligatorio.';
+            $_SESSION['tipo_mensaje'] = 'error';
+            header('Location: index.php?action=nuevos_activos&subaction=crear&categoria=' . $idCat);
+            exit;
+        }
+        // El código debe seguir el formato obligatorio: {ABREVIATURA_SEDE}-{NUMERO_AREA}-{ID}
+        // (vehículo: {ABREVIATURA_SEDE}-{NUMERO_AREA}-{PLACA}). Si viene vacío se genera automáticamente.
+        if (!$autoCodigo && !preg_match('/^[A-Z]{2,4}-[0-9]{1,2}-[A-Z0-9]+$/', strtoupper($codigo))) {
+            $_SESSION['mensaje'] = 'El código debe seguir el formato obligatorio: {ABREVIATURA_SEDE}-{NUMERO_AREA}-{ID} (p.ej. SO-02-147). Para vehículos: {ABREVIATURA_SEDE}-{NUMERO_AREA}-{PLACA} (p.ej. COL-04-BME178).';
             $_SESSION['tipo_mensaje'] = 'error';
             header('Location: index.php?action=nuevos_activos&subaction=crear&categoria=' . $idCat);
             exit;
@@ -351,6 +360,17 @@ class NuevosActivosController {
         $this->modelo->estado = $estado;
         $this->modelo->usuario_creacion = $_SESSION['usuario_id'] ?? null;
         $this->modelo->origen_auditoria = 'web';
+        // Vehículos: el código de inventario se compone con la placa
+        // ({ABREVIATURA_SEDE}-{NUMERO_AREA}-{PLACA}), eliminando el ID del inventario.
+        try {
+            $catUpd = $this->categorias->obtenerPorId((int)$idCat);
+            $esVehiculoCat = $catUpd && (stripos((string)($catUpd['nombre'] ?? ''), 'flota') !== false || stripos((string)($catUpd['nombre'] ?? ''), 'transporte') !== false);
+            if ($esVehiculoCat) {
+                $this->modelo->codigo = $this->modelo->generarCodigoFijo();
+            }
+        } catch (Exception $e) {
+            // Si no se puede determinar, se conserva el código enviado
+        }
         try {
             $this->modelo->actualizar();
             $resAdj = $this->procesarAdjuntos((int)$id);
@@ -705,6 +725,12 @@ class NuevosActivosController {
                 continue;
             }
             // El código puede ir vacío: en ese caso se genera automáticamente al crear el activo
+            // con el formato obligatorio {ABREVIATURA_SEDE}-{NUMERO_AREA}-{ID} (vehículo: {ABREVIATURA_SEDE}-{NUMERO_AREA}-{PLACA})
+            if ($codigo !== '' && !preg_match('/^[A-Z]{2,4}-[0-9]{1,2}-[A-Z0-9]+$/', strtoupper($codigo))) {
+                $resultado['errores']++;
+                $resultado['detalles'][] = "Línea $linea: código '$codigo' con formato inválido. Use {ABREVIATURA_SEDE}-{NUMERO_AREA}-{ID} (p.ej. SO-02-147). Vehículo: {ABREVIATURA_SEDE}-{NUMERO_AREA}-{PLACA} (p.ej. COL-04-BME178).";
+                continue;
+            }
             if ($idCat === null) {
                 $resultado['errores']++;
                 $resultado['detalles'][] = "Línea $linea: grupo '$catRaw' no existe. Créelo primero en el panel.";
@@ -995,7 +1021,7 @@ class NuevosActivosController {
             exit;
         }
         try {
-            $img = $this->modelo->generarImagenCodigoBarras($codigo, 360, 120);
+            $img = $this->modelo->generarImagenCodigoBarras($codigo, 300, 100);
         } catch (Exception $e) {
             http_response_code(500);
             header('Content-Type: text/plain');
@@ -1024,7 +1050,7 @@ class NuevosActivosController {
             echo 'Código no encontrado.';
             exit;
         }
-        $img = $this->modelo->generarImagenCodigoBarras($codigo, 360, 120);
+        $img = $this->modelo->generarImagenCodigoBarras($codigo, 300, 100);
         $imgBase64 = base64_encode($img);
         $html = '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">'
             . '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">'
@@ -1038,7 +1064,7 @@ class NuevosActivosController {
             . '@media print { .print-btn { display:none !important; } }'
             . '</style></head><body>'
             . '<img src="data:image/png;base64,' . $imgBase64 . '" alt="Sticker codigo de barras" />'
-            . '<button id="btnPrintSticker" class="print-btn">Imprimir sticker</button>'
+
             . '<script>'
             . 'window.addEventListener("load", function () {'
             . '  var b = document.getElementById("btnPrintSticker");'

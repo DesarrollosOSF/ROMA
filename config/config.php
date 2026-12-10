@@ -28,6 +28,13 @@ if ($documentRoot && $basePath) {
 }
 
 define('BASE_URL', $baseUri);
+
+// Modo Navideño (nieve, luces y colores festivos). Poner en false para
+// desactivarlo para TODOS los usuarios. Cada usuario además puede apagarlo
+// con el botón flotante (se guarda en su navegador).
+if (!defined('NAVIDAD_HABILITADO')) {
+    define('NAVIDAD_HABILITADO', true);
+}
 define('BASE_PATH', $basePath . '/');
 
 // Configuración de autenticación para API

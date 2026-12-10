@@ -14,6 +14,11 @@
     
     <link rel="stylesheet" href="<?php echo BASE_URL; ?>assets/css/style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <?php if (!defined('NAVIDAD_HABILITADO') || NAVIDAD_HABILITADO): ?>
+    <!-- Modo Navideño -->
+    <link rel="stylesheet" href="<?php echo BASE_URL; ?>assets/css/navidad.css?v=<?php echo @filemtime(__DIR__ . '/../../assets/css/navidad.css'); ?>">
+    <script src="<?php echo BASE_URL; ?>assets/js/navidad.js?v=<?php echo @filemtime(__DIR__ . '/../../assets/js/navidad.js'); ?>"></script>
+    <?php endif; ?>
     <script>
         // Variable global para BASE_URL en JavaScript
         window.BASE_URL = '<?php echo BASE_URL; ?>';

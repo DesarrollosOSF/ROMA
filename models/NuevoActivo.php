@@ -360,8 +360,9 @@ class NuevoActivo {
     public function crear() {
         // Los 5 campos nuevos solo se incluyen si la migración ya fue aplicada
         $conNuevos = $this->tieneColumna('fecha_ingreso');
-        // Si el código no se proporciona, se genera automáticamente
-        // (iniciales de la dirección asignada + año + ID del activo)
+        // El código de inventario es obligatorio: si no se proporciona, se genera automáticamente
+        // con el formato de inventario {ABREVIATURA_SEDE}-{NUMERO_AREA}-{ID}
+        // (vehículo: {ABREVIATURA_SEDE}-{NUMERO_AREA}-{PLACA})
         $autoCodigo = (trim((string)$this->codigo) === '');
         if ($autoCodigo) {
             // Valor provisional (código temporal) mientras se inserta; luego se reemplaza por el definitivo
@@ -414,7 +415,8 @@ class NuevoActivo {
         $s->execute();
         $this->id_nuevo_activo = (int)$this->conn->lastInsertId();
         if ($autoCodigo) {
-            // Código fijo automático: iniciales de la dirección asignada + año + ID del activo
+            // Código fijo automático con el formato de inventario: {ABREVIATURA_SEDE}-{NUMERO_AREA}-{ID}
+            // (vehículo: {ABREVIATURA_SEDE}-{NUMERO_AREA}-{PLACA})
             $final = $this->generarCodigoFijo($this->id_nuevo_activo);
             $this->codigo = $final;
             try {
@@ -710,13 +712,144 @@ class NuevoActivo {
         }
     }
 
+    /**
+     * Abreviatura de la sede según el catálogo de códigos de inventario.
+     * Ej.: "Sede Tunja" => "TJ", "Sede Sogamoso" => "SO", "Sede Parqueadero" => "COL".
+     */
+    public function abrevSede($sede) {
+        $map = [
+            'Tunja' => 'TJ', 'Sede Tunja' => 'TJ', 'principal Tunja' => 'TJ', 'Sede principal Tunja' => 'TJ', 'San Rafael Tunja' => 'TJ',
+            'Parque Memorial Jardines de Santa Isabel' => 'PSI', 'PMJSI' => 'PSI', 'Parque Memorial Santa Isabel' => 'PSI', 'Parque Memorial Jardines' => 'PSI',
+            'Sede Chiquinquirá' => 'CH', 'Chiquinquirá' => 'CH', 'Chiquinquira' => 'CH', 'Sede Quindío' => 'CH',
+            'Sede Villa de Leyva' => 'VL', 'Villa de Leyva' => 'VL',
+            'Sede Moniquirá' => 'MQ', 'Moniquirá' => 'MQ', 'Moniquira' => 'MQ',
+            'Sede Sogamoso' => 'SO', 'Sogamoso' => 'SO',
+            'Sede Santa Sofía' => 'SS', 'Santa Sofía' => 'SS', 'Santa Sofia' => 'SS',
+            'Sede Barbosa' => 'BB', 'Barbosa' => 'BB',
+            'Sede Parqueadero' => 'COL', 'Parqueadero' => 'COL',
+            'Sede Duitama' => 'DU', 'Duitama' => 'DU',
+        ];
+        $key = trim((string)$sede);
+        if ($key !== '') {
+            $k = preg_replace('/^Sede\s+/i', '', $key);
+            if (isset($map[$k])) return $map[$k];
+            if (isset($map[$key])) return $map[$key];
+        }
+        $palabras = preg_split('/[\s\-_]+/', trim((string)$key));
+        $ini = '';
+        foreach ($palabras as $p) {
+            if ($p === '') continue;
+            $ini .= strtoupper(substr($p, 0, 1));
+        }
+        return $ini === '' ? 'GEN' : strtoupper($ini);
+    }
+
+    /**
+     * Número de área a partir del nombre del área (catálogo de códigos de inventario).
+     */
+    public function numeroAreaDesdeNombre($areaNombre) {
+        $norm = function ($v) {
+            $s = strtolower(trim((string)$v));
+            $s = str_replace(['á', 'é', 'í', 'ó', 'ú', 'ñ'], ['a', 'e', 'i', 'o', 'u', 'n'], $s);
+            return preg_replace('/[^a-z0-9]/', '', $s);
+        };
+        $map = [
+            // Áreas de la Sede Tunja
+            'direccionadministrativa' => '01',
+            'direcciondeoperaciones' => '02',
+            'operaciones' => '02',
+            'direccionfinanciera' => '03',
+            'financiera' => '03',
+            'juridica' => '04',
+            'oficinagerencial' => '05',
+            'desarrollocorporativo' => '06',
+            'contabilidad' => '07',
+            'coordinacion' => '08',
+            'compras' => '09',
+            'laboratorio' => '10',
+            'tesoreria' => '11',
+            'recaudoycartera' => '12',
+            'talentohumano' => '13',
+            'sistemas' => '14',
+            'comercialprevisionyparque' => '15',
+            'experiencia' => '16',
+            'cctv' => '17',
+            'almacen' => '18',
+            'mercadeo' => '19',
+            'caja' => '20',
+            // Oficinas administrativas y áreas comunes
+            'oficinaadministrativa' => '02',
+            'gerencia' => '05',
+            'coordinaciondeservicios' => '08',
+        ];
+        $k = $norm($areaNombre);
+        if ($k !== '' && isset($map[$k])) return $map[$k];
+        return '00';
+    }
+
+    /**
+     * Genera el código fijo del activo con el formato de inventario:
+     * {ABREVIATURA_SEDE}-{NUMERO_AREA}-{ID}   (activos / enseres no vehiculares)
+     * {ABREVIATURA_SEDE}-{NUMERO_AREA}-{PLACA} (vehículos)
+     * Ej.: SO-02-147  o  COL-04-BME178
+     */
+    public function generarCodigoFijo($idNuevoActivo = null) {
+        $id = $idNuevoActivo !== null ? (int)$idNuevoActivo : (int)($this->id_nuevo_activo ?? 0);
+        $sede = '';
+        $placa = '';
+        $esVehiculo = false;
+        $areaNum = '00';
+        if ($id > 0) {
+            try {
+                $s = $this->conn->prepare("SELECT n.*, c.nombre AS cat_nombre FROM {$this->table} n INNER JOIN categorias_inventario c ON c.id_categoria = n.id_categoria WHERE n.id_nuevo_activo = :id AND n.activo = 1 LIMIT 1");
+                $s->bindValue(':id', $id, PDO::PARAM_INT);
+                $s->execute();
+                $row = $s->fetch();
+                if ($row) {
+                    $sede = trim((string)($row['sede'] ?? ''));
+                    $placa = strtoupper(trim((string)($row['codigo_placa'] ?? '')));
+                    $catNombre = (string)($row['cat_nombre'] ?? '');
+                    $esVehiculo = (stripos($catNombre, 'flota') !== false || stripos($catNombre, 'transporte') !== false);
+                    $areaNum = '00';
+                    if (!empty($row['id_trabajador'])) {
+                        $s2 = $this->conn->prepare("SELECT area, direccion FROM trabajadores_responsables WHERE id_trabajador = :id AND activo = 1 LIMIT 1");
+                        $s2->bindValue(':id', (int)$row['id_trabajador'], PDO::PARAM_INT);
+                        $s2->execute();
+                        $r2 = $s2->fetch();
+                        if ($r2) {
+                            $areaNombre = trim((string)($r2['area'] ?? ''));
+                            if ($sede === '') $sede = trim((string)($r2['direccion'] ?? ''));
+                            if ($areaNombre !== '') $areaNum = $this->numeroAreaDesdeNombre($areaNombre);
+                        }
+                    }
+                }
+            } catch (Exception $e) {
+                error_log("NuevoActivo::generarCodigoFijo: " . $e->getMessage());
+            }
+        }
+        $abrev = $this->abrevSede($sede);
+        if ($esVehiculo) {
+            // Vehículos: se elimina el código ID y se usa la placa.
+            // Formato: {ABREVIATURA_SEDE}-{NUMERO_AREA}-{PLACA}  Ej.: COL-04-BME178
+            $placaFinal = $placa !== '' ? $placa : strtoupper(trim((string)($this->codigo_placa ?? '')));
+            $placaFinal = (string)preg_replace('/[^A-Z0-9]/', '', (string)$placaFinal);
+            if ($placaFinal === '') $placaFinal = strtoupper(preg_replace('/[^A-Z0-9]/', '', (string)($this->codigo ?? '')));
+            if ($placaFinal === '') $placaFinal = '0';
+            return strtoupper($abrev) . '-' . $areaNum . '-' . $placaFinal;
+        }
+        // Activos / enseres: {ABREVIATURA_SEDE}-{NUMERO_AREA}-{ID}
+        // Ej.: SO-02-147
+        return strtoupper($abrev) . '-' . $areaNum . '-' . (string)$id;
+    }
+
         /**
      * Genera la imagen PNG (código de barras Code 128 + número) para el sticker del activo.
      * Devuelve el contenido binario de la imagen en formato PNG.
      * Dibujado localmente con GD, sin librerías externas.
      */
     public function generarImagenCodigoBarras($codigo, $ancho = 300, $alto = 120) {
-        $texto = strtoupper(preg_replace('/[^A-Z0-9\-_]/', '', (string)$codigo));
+        // Para el código de barras se eliminan los guiones (menos barras); el guion solo se usa en el texto mostrado
+        $texto = strtoupper(preg_replace('/[^A-Z0-9]/', '', (string)$codigo));
         if ($texto === '') $texto = '0';
 
         // Tabla Code 128: 0-102 = valores, 103-105 = Start A/B/C, 106 = Stop
@@ -752,10 +885,10 @@ class NuevoActivo {
         foreach ($valores as $v) $patron .= $P[$v];
         $totalModulos = array_sum(array_map('intval', str_split($patron)));
 
-        $quiet = 10; // zona de respeto en módulos
-        $mod = 2;    // píxeles por módulo
+        $quiet = 6.3; // zona de respeto en módulos
+        $mod = 1.6;    // píxeles por módulo (barras más cortas / menos espacio ocupado)
         $anchoImg = max((int)$ancho, ($totalModulos + 2 * $quiet) * $mod);
-        $altoImg  = max(80, (int)$alto);
+        $altoImg  = max(60, (int)$alto);
 
         $img = imagecreatetruecolor($anchoImg, $altoImg);
         $fondo = imagecolorallocate($img, 255, 255, 255);
