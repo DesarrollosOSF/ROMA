@@ -163,6 +163,9 @@ try {
                         $controller->index();
                     }
                     break;
+                case 'listado':
+                    $controller->listado();
+                    break;
                 case 'crear':
                     $controller->crear();
                     break;
@@ -242,6 +245,73 @@ try {
                 case 'datos_trabajador':
                     if ($id) {
                         $controller->datosTrabajador($id);
+                    } else {
+                        $controller->index();
+                    }
+                    break;
+                case 'codigo_barras':
+                    if ($id) {
+                        $controller->codigoBarras($id);
+                    } else {
+                        $controller->index();
+                    }
+                    break;
+                case 'sticker_imprimir':
+                    if ($id) {
+                        $controller->stickerImprimir($id);
+                    } else {
+                        $controller->index();
+                    }
+                    break;
+                case 'enviar_dp':
+                    if ($id) {
+                        $host = trim((string)($_GET['host'] ?? '192.168.1.50'));
+                        $puerto = (int)($_GET['puerto'] ?? 9100);
+                        $controller->enviarDP($id, $host, $puerto);
+                    } else {
+                        $controller->index();
+                    }
+                    break;
+                case 'almacen':
+                    $controller->almacen();
+                    break;
+                case 'crear_almacen':
+                    $controller->crearAlmacen();
+                    break;
+                case 'guardar_almacen':
+                    $controller->guardarAlmacen();
+                    break;
+                case 'editar_almacen':
+                    if ($id) {
+                        $controller->editarAlmacen($id);
+                    } else {
+                        $controller->almacen();
+                    }
+                    break;
+                case 'actualizar_almacen':
+                    if ($id) {
+                        $controller->actualizarAlmacen($id);
+                    } else {
+                        $controller->almacen();
+                    }
+                    break;
+                case 'eliminar_almacen':
+                    if ($id) {
+                        $controller->eliminarAlmacen($id);
+                    } else {
+                        $controller->almacen();
+                    }
+                    break;
+                case 'enviar_almacen':
+                    if ($id) {
+                        $controller->enviarAlmacen($id);
+                    } else {
+                        $controller->index();
+                    }
+                    break;
+                case 'retirar_almacen':
+                    if ($id) {
+                        $controller->retirarAlmacen($id);
                     } else {
                         $controller->index();
                     }

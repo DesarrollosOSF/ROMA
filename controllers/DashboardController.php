@@ -281,7 +281,7 @@ class DashboardController {
         if ($rol === 'operario') {
             $query .= " AND {$colPrefix}id_usuario_asignado = :usuario_id";
             $params[':usuario_id'] = $usuario_id;
-        } elseif (in_array($rol, ['jefe', 'director'])) {
+        } elseif (Usuario::limitaOrdenesAlSolicitante($rol)) {
             $query .= " AND {$colPrefix}id_solicitante = :usuario_id";
             $params[':usuario_id'] = $usuario_id;
         }

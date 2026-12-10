@@ -58,8 +58,8 @@ class OrdenesController {
             $filtros['asignado_a'] = $usuario_id;
         }
 
-        // Si es jefe o director, solo ver órdenes de sus solicitudes
-        if (in_array($rol, ['jefe', 'director'])) {
+        // Jefe: solo ve las órdenes que solicitó. Director: ve el listado completo.
+        if (Usuario::limitaOrdenesAlSolicitante($rol)) {
             $filtros['solicitante'] = $usuario_id;
         }
 
@@ -422,8 +422,8 @@ class OrdenesController {
                 header('Location: index.php?action=ordenes');
                 exit;
             }
-        } elseif (in_array($rol, ['jefe', 'director'])) {
-            // Jefe/Director solo puede ver órdenes que creó
+        } elseif (Usuario::limitaOrdenesAlSolicitante($rol)) {
+            // Jefe solo puede ver órdenes que creó (el Director puede ver todas)
             if ($orden['id_solicitante'] != $usuario_id) {
                 $_SESSION['mensaje'] = 'No tiene acceso a esta orden';
                 $_SESSION['tipo_mensaje'] = 'error';
@@ -974,8 +974,8 @@ class OrdenesController {
             $filtro_operario = $usuario_id;
         }
 
-        // Para jefes/directores: solo las órdenes que ellos crearon
-        if (in_array($rol, ['jefe', 'director'])) {
+        // Para jefes: solo las órdenes que ellos crearon (el Director ve todas)
+        if (Usuario::limitaOrdenesAlSolicitante($rol)) {
             $filtro_operario = null; // Ignorar filtros externos
             $filtro_solicitante = $usuario_id;
         }
@@ -1009,7 +1009,7 @@ class OrdenesController {
         if ($rol === 'operario') {
             $filtros['asignado_a'] = $usuario_id;
         }
-        if (in_array($rol, ['jefe', 'director'])) {
+        if (Usuario::limitaOrdenesAlSolicitante($rol)) {
             $filtros['solicitante'] = $usuario_id;
         }
 

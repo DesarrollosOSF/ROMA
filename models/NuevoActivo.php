@@ -13,6 +13,7 @@ class NuevoActivo {
     public $id_nuevo_activo;
     public $id_categoria;
     public $id_trabajador;
+    public $id_almacen;
     public $codigo;
     public $codigo_serial;
     public $codigo_placa;
@@ -24,7 +25,6 @@ class NuevoActivo {
     public $nombre;
     public $sede;
     public $estado = 'operativo';
-    public $responsable_general;
     public $usuario_creacion;
     public $origen_auditoria = 'web';
 
@@ -42,6 +42,7 @@ class NuevoActivo {
             'en_reparacion' => 'En reparación',
             'fuera_servicio' => 'Fuera de servicio',
             'en_baja' => 'En baja',
+            'almacen' => 'En almacén',
         ];
     }
 
@@ -49,6 +50,7 @@ class NuevoActivo {
         return [
             'id_categoria' => 'Categoría',
             'id_trabajador' => 'Trabajador responsable',
+            'id_almacen' => 'Almacén',
             'codigo' => 'Código',
             'codigo_serial' => 'Código serial',
             'codigo_placa' => 'Código de placa',
@@ -60,8 +62,16 @@ class NuevoActivo {
             'nombre' => 'Nombre',
             'sede' => 'Sede',
             'estado' => 'Estado',
-            'responsable_general' => 'Jefe inmediato',
         ];
+    }
+
+    private function tablaExiste($tabla) {
+        try {
+            $st = $this->conn->query("SHOW TABLES LIKE '" . str_replace("'", "", $tabla) . "'");
+            return ($st && $st->fetch()) ? true : false;
+        } catch (Exception $e) {
+            return false;
+        }
     }
 
     private $cacheTablaTrab = null;
@@ -81,13 +91,16 @@ class NuevoActivo {
     public function listar($filtros = []) {
         try {
             $conTrab = $this->tablaTrabajadoresExiste();
+            $conAlm = $this->tieneColumna('id_almacen') && $this->tablaExiste('almacenes');
             $selectTrab = $conTrab ? ", t.nombre_completo AS trabajador_nombre, t.documento_identidad AS trabajador_documento" : "";
             $joinTrab = $conTrab ? " LEFT JOIN trabajadores_responsables t ON t.id_trabajador = n.id_trabajador" : "";
+            $selectAlm = $conAlm ? ", al.nombre AS almacen_nombre" : "";
+            $joinAlm = $conAlm ? " LEFT JOIN almacenes al ON al.id_almacen = n.id_almacen" : "";
             $query = "SELECT n.*, c.nombre AS categoria_nombre, c.clave AS categoria_clave, c.icono AS categoria_icono, c.color AS categoria_color
-                      $selectTrab
+                      $selectTrab $selectAlm
                       FROM {$this->table} n
                       INNER JOIN categorias_inventario c ON c.id_categoria = n.id_categoria
-                      $joinTrab
+                      $joinTrab $joinAlm
                       WHERE n.activo = 1";
             $params = [];
             if (!empty($filtros['id_categoria'])) {
@@ -102,24 +115,53 @@ class NuevoActivo {
                 $query .= " AND n.sede LIKE :sede";
                 $params[':sede'] = '%' . $filtros['sede'] . '%';
             }
+            if (!empty($filtros['direccion'])) {
+                if ($conTrab) {
+                    $query .= " AND t.direccion = :dir";
+                    $params[':dir'] = $filtros['direccion'];
+                } else {
+                    // Sin tabla de trabajadores disponible: se filtra por sede textual
+                    $query .= " AND n.sede LIKE :sede2";
+                    $params[':sede2'] = '%' . $filtros['direccion'] . '%';
+                }
+            }
+            if (!empty($filtros['con_codigo'])) {
+                if ($filtros['con_codigo'] === 'sin') {
+                    $query .= " AND (n.codigo IS NULL OR n.codigo = '')";
+                } elseif ($filtros['con_codigo'] === 'sin_serial') {
+                    $query .= " AND (n.codigo_serial IS NULL OR n.codigo_serial = '')";
+                } elseif ($filtros['con_codigo'] === 'sin_placa') {
+                    $query .= " AND (n.codigo_placa IS NULL OR n.codigo_placa = '')";
+                } else {
+                    $query .= " AND (n.codigo IS NOT NULL AND n.codigo <> '')";
+                }
+            }
             if (!empty($filtros['id_trabajador']) && $conTrab) {
                 $query .= " AND n.id_trabajador = :trab";
                 $params[':trab'] = (int)$filtros['id_trabajador'];
             }
+            if (!empty($filtros['id_almacen']) && $conAlm) {
+                $query .= " AND n.id_almacen = :alm";
+                $params[':alm'] = (int)$filtros['id_almacen'];
+            }
+            if (!empty($filtros['solo_almacen']) && $this->tieneColumna('estado')) {
+                $query .= " AND n.estado = 'almacen'";
+            }
             if (!empty($filtros['busqueda'])) {
                 $b = '%' . $filtros['busqueda'] . '%';
-                if ($this->tieneColumna('codigo_placa')) {
-                    $query .= " AND (n.nombre LIKE :b1 OR n.codigo LIKE :b2 OR n.codigo_serial LIKE :b3
-                                OR n.responsable_general LIKE :b4 OR n.codigo_placa LIKE :b5)";
-                    $params[':b5'] = $b;
-                } else {
-                    $query .= " AND (n.nombre LIKE :b1 OR n.codigo LIKE :b2 OR n.codigo_serial LIKE :b3
-                                OR n.responsable_general LIKE :b4)";
-                }
+                $clausulas = ["n.nombre LIKE :b1", "n.codigo LIKE :b2", "n.codigo_serial LIKE :b3"];
                 $params[':b1'] = $b;
                 $params[':b2'] = $b;
                 $params[':b3'] = $b;
-                $params[':b4'] = $b;
+                if ($this->tieneColumna('responsable_general')) {
+                    $clausulas[] = "n.responsable_general LIKE :b4";
+                    $params[':b4'] = $b;
+                }
+                if ($this->tieneColumna('codigo_placa')) {
+                    $clausulas[] = "n.codigo_placa LIKE :b5";
+                    $params[':b5'] = $b;
+                }
+                $query .= " AND (" . implode(" OR ", $clausulas) . ")";
             }
             $query .= " ORDER BY n.fecha_creacion DESC";
             if (!empty($filtros['limit'])) {
@@ -132,7 +174,7 @@ class NuevoActivo {
             }
             $stmt = $this->conn->prepare($query);
             foreach ($params as $k => $v) {
-                $stmt->bindValue($k, $v, in_array($k, [':limit', ':offset', ':cat', ':trab'], true) ? PDO::PARAM_INT : PDO::PARAM_STR);
+                $stmt->bindValue($k, $v, in_array($k, [':limit', ':offset', ':cat', ':trab', ':alm'], true) ? PDO::PARAM_INT : PDO::PARAM_STR);
             }
             $stmt->execute();
             $res = $stmt->fetchAll();
@@ -162,6 +204,17 @@ class NuevoActivo {
                 $params[':b2'] = $b;
                 $params[':b3'] = $b;
             }
+            if (!empty($filtros['con_codigo'])) {
+                if ($filtros['con_codigo'] === 'sin') {
+                    $query .= " AND (n.codigo IS NULL OR n.codigo = '')";
+                } elseif ($filtros['con_codigo'] === 'sin_serial') {
+                    $query .= " AND (n.codigo_serial IS NULL OR n.codigo_serial = '')";
+                } elseif ($filtros['con_codigo'] === 'sin_placa') {
+                    $query .= " AND (n.codigo_placa IS NULL OR n.codigo_placa = '')";
+                } else {
+                    $query .= " AND (n.codigo IS NOT NULL AND n.codigo <> '')";
+                }
+            }
             $stmt = $this->conn->prepare($query);
             foreach ($params as $k => $v) $stmt->bindValue($k, $v);
             $stmt->execute();
@@ -176,15 +229,108 @@ class NuevoActivo {
         return $this->listar(['id_trabajador' => (int)$idTrabajador, 'limit' => 2000]);
     }
 
+    public function listarEnAlmacen($filtros = []) {
+        $filtros['solo_almacen'] = true;
+        if (empty($filtros['limit'])) {
+            $filtros['limit'] = 2000;
+        }
+        return $this->listar($filtros);
+    }
+
+    public function contarEnAlmacen($idAlmacen = null) {
+        try {
+            $query = "SELECT COUNT(*) AS total FROM {$this->table} n WHERE n.activo = 1 AND n.estado = 'almacen'";
+            $params = [];
+            if (!empty($idAlmacen) && $this->tieneColumna('id_almacen')) {
+                $query .= " AND n.id_almacen = :alm";
+                $params[':alm'] = (int)$idAlmacen;
+            }
+            $stmt = $this->conn->prepare($query);
+            foreach ($params as $k => $v) $stmt->bindValue($k, $v, PDO::PARAM_INT);
+            $stmt->execute();
+            return (int)($stmt->fetch()['total'] ?? 0);
+        } catch (Exception $e) {
+            return 0;
+        }
+    }
+
+    /**
+     * Enviar un activo al almacén (estado = almacen + bodega).
+     */
+    public function enviarAlmacen($id, $idAlmacen, $usuarioId) {
+        $prev = null;
+        try {
+            $sp = $this->conn->prepare("SELECT * FROM {$this->table} WHERE id_nuevo_activo = :id LIMIT 1");
+            $sp->bindValue(':id', (int)$id, PDO::PARAM_INT);
+            $sp->execute();
+            $prev = $sp->fetch() ?: null;
+        } catch (Exception $e) {
+            $prev = null;
+        }
+        $conAlm = $this->tieneColumna('id_almacen');
+        $q = "UPDATE {$this->table} SET estado = 'almacen', "
+            . ($conAlm ? "id_almacen = :alm, " : "")
+            . "usuario_actualizacion = :u WHERE id_nuevo_activo = :id";
+        $s = $this->conn->prepare($q);
+        if ($conAlm) {
+            $s->bindValue(':alm', (int)$idAlmacen, PDO::PARAM_INT);
+        }
+        $s->bindValue(':u', $usuarioId ?: null, $usuarioId ? PDO::PARAM_INT : PDO::PARAM_STR);
+        $s->bindValue(':id', (int)$id, PDO::PARAM_INT);
+        $s->execute();
+        $prevUser = $this->usuario_creacion;
+        $this->usuario_creacion = $usuarioId;
+        $this->auditar('UPDATE', (int)$id, 'estado', $prev['estado'] ?? null, 'almacen');
+        if ($conAlm) {
+            $this->auditar('UPDATE', (int)$id, 'id_almacen', $prev['id_almacen'] ?? null, (int)$idAlmacen);
+        }
+        $this->usuario_creacion = $prevUser;
+        return true;
+    }
+
+    /**
+     * Retirar un activo del almacén (vuelve a operativo, sin bodega).
+     */
+    public function retirarAlmacen($id, $usuarioId) {
+        $prev = null;
+        try {
+            $sp = $this->conn->prepare("SELECT * FROM {$this->table} WHERE id_nuevo_activo = :id LIMIT 1");
+            $sp->bindValue(':id', (int)$id, PDO::PARAM_INT);
+            $sp->execute();
+            $prev = $sp->fetch() ?: null;
+        } catch (Exception $e) {
+            $prev = null;
+        }
+        $conAlm = $this->tieneColumna('id_almacen');
+        $q = "UPDATE {$this->table} SET estado = 'operativo', "
+            . ($conAlm ? "id_almacen = NULL, " : "")
+            . "usuario_actualizacion = :u WHERE id_nuevo_activo = :id";
+        $s = $this->conn->prepare($q);
+        $s->bindValue(':u', $usuarioId ?: null, $usuarioId ? PDO::PARAM_INT : PDO::PARAM_STR);
+        $s->bindValue(':id', (int)$id, PDO::PARAM_INT);
+        $s->execute();
+        $prevUser = $this->usuario_creacion;
+        $this->usuario_creacion = $usuarioId;
+        $this->auditar('UPDATE', (int)$id, 'estado', $prev['estado'] ?? null, 'operativo');
+        if ($conAlm) {
+            $this->auditar('UPDATE', (int)$id, 'id_almacen', $prev['id_almacen'] ?? null, 'Retirado del almacén');
+        }
+        $this->usuario_creacion = $prevUser;
+        return true;
+    }
+
     public function obtenerPorId($id) {
         $conTrab = $this->tablaTrabajadoresExiste();
+        $conAlm = $this->tieneColumna('id_almacen') && $this->tablaExiste('almacenes');
         $selectTrab = $conTrab ? ", t.nombre_completo AS trabajador_nombre, t.documento_identidad AS trabajador_documento" : "";
         $joinTrab = $conTrab ? " LEFT JOIN trabajadores_responsables t ON t.id_trabajador = n.id_trabajador" : "";
+        $selectAlm = $conAlm ? ", al.nombre AS almacen_nombre" : "";
+        $joinAlm = $conAlm ? " LEFT JOIN almacenes al ON al.id_almacen = n.id_almacen" : "";
         $q = "SELECT n.*, c.nombre AS categoria_nombre, c.clave AS categoria_clave
-              $selectTrab
+              $selectTrab $selectAlm
               FROM {$this->table} n
               INNER JOIN categorias_inventario c ON c.id_categoria = n.id_categoria
-              $joinTrab
+              $joinTrab $joinAlm
               WHERE n.id_nuevo_activo = :id AND n.activo = 1 LIMIT 1";
         $s = $this->conn->prepare($q);
         $s->bindValue(':id', (int)$id, PDO::PARAM_INT);
@@ -214,20 +360,33 @@ class NuevoActivo {
     public function crear() {
         // Los 5 campos nuevos solo se incluyen si la migración ya fue aplicada
         $conNuevos = $this->tieneColumna('fecha_ingreso');
+        // El código de inventario es obligatorio: si no se proporciona, se genera automáticamente
+        // con el formato de inventario {ABREVIATURA_SEDE}-{NUMERO_AREA}-{ID}
+        // (vehículo: {ABREVIATURA_SEDE}-{NUMERO_AREA}-{PLACA})
+        $autoCodigo = (trim((string)$this->codigo) === '');
+        if ($autoCodigo) {
+            // Valor provisional (código temporal) mientras se inserta; luego se reemplaza por el definitivo
+            $this->codigo = 'TMP-' . date('Y') . '-' . strtoupper(md5(uniqid() . microtime(), false));
+        }
         $conTrab = $this->tieneColumna('id_trabajador');
         $conRespSec = $this->tieneColumna('responsable_secundario');
+        $conRespGen = $this->tieneColumna('responsable_general');
         $conPlaca = $this->tieneColumna('codigo_placa');
+        $conAlm = $this->tieneColumna('id_almacen');
         $q = "INSERT INTO {$this->table}
-              (id_categoria, " . ($conTrab ? "id_trabajador, " : "") . "codigo, codigo_serial, " . ($conPlaca ? "codigo_placa, " : "") . "nombre, "
+              (id_categoria, " . ($conTrab ? "id_trabajador, " : "") . ($conAlm ? "id_almacen, " : "") . "codigo, codigo_serial, " . ($conPlaca ? "codigo_placa, " : "") . "nombre, "
               . ($conNuevos ? "fecha_ingreso, codigo_cuenta_contable, codigo_grupo_activo_fijo, descripcion, valor, " : "")
-              . "sede, estado, responsable_general, " . ($conRespSec ? "responsable_secundario, " : "") . "usuario_creacion)
-              VALUES (:cat, " . ($conTrab ? ":trab, " : "") . ":cod, :ser, " . ($conPlaca ? ":placa, " : "") . ":nom, "
+              . "sede, estado, " . ($conRespGen ? "responsable_general, " : "") . ($conRespSec ? "responsable_secundario, " : "") . "usuario_creacion)
+              VALUES (:cat, " . ($conTrab ? ":trab, " : "") . ($conAlm ? ":alm, " : "") . ":cod, :ser, " . ($conPlaca ? ":placa, " : "") . ":nom, "
               . ($conNuevos ? ":fing, :ccc, :cgaf, :desc, :valor, " : "")
-              . ":sede, :est, :rg, " . ($conRespSec ? ":rs, " : "") . ":u)";
+              . ":sede, :est, " . ($conRespGen ? ":rg, " : "") . ($conRespSec ? ":rs, " : "") . ":u)";
         $s = $this->conn->prepare($q);
         $s->bindValue(':cat', (int)$this->id_categoria, PDO::PARAM_INT);
         if ($conTrab) {
             $s->bindValue(':trab', !empty($this->id_trabajador) ? (int)$this->id_trabajador : null, !empty($this->id_trabajador) ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
+        if ($conAlm) {
+            $s->bindValue(':alm', !empty($this->id_almacen) ? (int)$this->id_almacen : null, !empty($this->id_almacen) ? PDO::PARAM_INT : PDO::PARAM_STR);
         }
         $s->bindValue(':cod', trim($this->codigo));
         $s->bindValue(':ser', trim($this->codigo_serial ?? '') ?: null);
@@ -244,7 +403,10 @@ class NuevoActivo {
         }
         $s->bindValue(':sede', trim($this->sede ?? '') ?: null);
         $s->bindValue(':est', $this->estado ?: 'operativo');
-        $s->bindValue(':rg', trim($this->responsable_general ?? '') ?: null);
+        if ($conRespGen) {
+            // Compatibilidad con BD sin migrar: la columna existe pero el campo ya no se usa
+            $s->bindValue(':rg', null);
+        }
         if ($conRespSec) {
             // Compatibilidad con BD sin migrar: la columna existe pero el campo ya no se usa
             $s->bindValue(':rs', null);
@@ -252,6 +414,21 @@ class NuevoActivo {
         $s->bindValue(':u', $this->usuario_creacion ?: null, $this->usuario_creacion ? PDO::PARAM_INT : PDO::PARAM_STR);
         $s->execute();
         $this->id_nuevo_activo = (int)$this->conn->lastInsertId();
+        if ($autoCodigo) {
+            // Código fijo automático con el formato de inventario: {ABREVIATURA_SEDE}-{NUMERO_AREA}-{ID}
+            // (vehículo: {ABREVIATURA_SEDE}-{NUMERO_AREA}-{PLACA})
+            $final = $this->generarCodigoFijo($this->id_nuevo_activo);
+            $this->codigo = $final;
+            try {
+                $sUpd = $this->conn->prepare("UPDATE {$this->table} SET codigo = :cod, usuario_actualizacion = :u WHERE id_nuevo_activo = :id");
+                $sUpd->bindValue(':cod', $final);
+                $sUpd->bindValue(':u', $this->usuario_creacion ?: null, $this->usuario_creacion ? PDO::PARAM_INT : PDO::PARAM_STR);
+                $sUpd->bindValue(':id', (int)$this->id_nuevo_activo, PDO::PARAM_INT);
+                $sUpd->execute();
+            } catch (Exception $e) {
+                error_log("NuevoActivo::crear (generacion codigo auto): " . $e->getMessage());
+            }
+        }
         $this->auditar('INSERT', $this->id_nuevo_activo, 'registro', null, trim($this->nombre) . ' | ' . trim($this->codigo));
         return true;
     }
@@ -271,14 +448,18 @@ class NuevoActivo {
         $conNuevos = $this->tieneColumna('fecha_ingreso');
         $conTrab = $this->tieneColumna('id_trabajador');
         $conRespSec = $this->tieneColumna('responsable_secundario');
+        $conRespGen = $this->tieneColumna('responsable_general');
         $conPlaca = $this->tieneColumna('codigo_placa');
+        $conAlm = $this->tieneColumna('id_almacen');
         $q = "UPDATE {$this->table} SET id_categoria = :cat, "
               . ($conTrab ? "id_trabajador = :trab, " : "")
+              . ($conAlm ? "id_almacen = :alm, " : "")
               . "codigo = :cod, codigo_serial = :ser, "
               . ($conPlaca ? "codigo_placa = :placa, " : "")
               . "nombre = :nom, "
               . ($conNuevos ? "fecha_ingreso = :fing, codigo_cuenta_contable = :ccc, codigo_grupo_activo_fijo = :cgaf, descripcion = :desc, valor = :valor, " : "")
-              . "sede = :sede, estado = :est, responsable_general = :rg, "
+              . "sede = :sede, estado = :est, "
+              . ($conRespGen ? "responsable_general = :rg, " : "")
               . ($conRespSec ? "responsable_secundario = :rs, " : "")
               . "usuario_actualizacion = :u
               WHERE id_nuevo_activo = :id";
@@ -286,6 +467,9 @@ class NuevoActivo {
         $s->bindValue(':cat', (int)$this->id_categoria, PDO::PARAM_INT);
         if ($conTrab) {
             $s->bindValue(':trab', !empty($this->id_trabajador) ? (int)$this->id_trabajador : null, !empty($this->id_trabajador) ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
+        if ($conAlm) {
+            $s->bindValue(':alm', !empty($this->id_almacen) ? (int)$this->id_almacen : null, !empty($this->id_almacen) ? PDO::PARAM_INT : PDO::PARAM_STR);
         }
         $s->bindValue(':cod', trim($this->codigo));
         $s->bindValue(':ser', trim($this->codigo_serial ?? '') ?: null);
@@ -302,7 +486,10 @@ class NuevoActivo {
         }
         $s->bindValue(':sede', trim($this->sede ?? '') ?: null);
         $s->bindValue(':est', $this->estado ?: 'operativo');
-        $s->bindValue(':rg', trim($this->responsable_general ?? '') ?: null);
+        if ($conRespGen) {
+            // Compatibilidad con BD sin migrar: la columna existe pero el campo ya no se usa
+            $s->bindValue(':rg', null);
+        }
         if ($conRespSec) {
             // Compatibilidad con BD sin migrar: la columna existe pero el campo ya no se usa
             $s->bindValue(':rs', null);
@@ -315,6 +502,7 @@ class NuevoActivo {
         $actuales = [
             'id_categoria' => $this->id_categoria,
             'id_trabajador' => !empty($this->id_trabajador) ? (int)$this->id_trabajador : '',
+            'id_almacen' => !empty($this->id_almacen) ? (int)$this->id_almacen : '',
             'codigo' => trim($this->codigo),
             'codigo_serial' => trim($this->codigo_serial ?? ''),
             'codigo_placa' => trim($this->codigo_placa ?? ''),
@@ -326,11 +514,11 @@ class NuevoActivo {
             'nombre' => trim($this->nombre),
             'sede' => trim($this->sede ?? ''),
             'estado' => $this->estado,
-            'responsable_general' => trim($this->responsable_general ?? ''),
-            // Nota: 'observaciones' y 'responsable_secundario' se eliminaron del módulo.
+            // Nota: 'observaciones', 'responsable_secundario' y 'responsable_general'
+            // se eliminaron del módulo; solo quedan dirección/área del trabajador.
         ];
         // Campos que solo se auditan si la columna existe en BD
-        $soloSiExiste = ['fecha_ingreso','codigo_cuenta_contable','codigo_grupo_activo_fijo','descripcion','valor','id_trabajador','responsable_secundario','codigo_placa'];
+        $soloSiExiste = ['fecha_ingreso','codigo_cuenta_contable','codigo_grupo_activo_fijo','descripcion','valor','id_trabajador','responsable_secundario','responsable_general','codigo_placa','id_almacen'];
         $cambios = 0;
         if (is_array($prev)) {
             foreach ($actuales as $campo => $nuevo) {
@@ -495,11 +683,245 @@ class NuevoActivo {
                 'porCategoria' => is_array($porCategoria) ? $porCategoria : [],
                 'porEstado' => is_array($porEstado) ? $porEstado : [],
                 'porSede' => is_array($porSede) ? $porSede : [],
+                'porDireccion' => $this->reportePorDireccion(),
             ];
         } catch (Exception $e) {
             error_log("NuevoActivo::reporteGeneral: " . $e->getMessage());
-            return ['total' => 0, 'porCategoria' => [], 'porEstado' => [], 'porSede' => []];
+            return ['total' => 0, 'porCategoria' => [], 'porEstado' => [], 'porSede' => [], 'porDireccion' => []];
         }
+    }
+
+    /** Conteo de activos por Dirección (responsable asignado) */
+    public function reportePorDireccion() {
+        try {
+            $q = "SELECT COALESCE(NULLIF(t.direccion, ''), '(Sin asignar)') AS direccion, COUNT(*) AS total
+                  FROM nuevos_activos n
+                  LEFT JOIN trabajadores_responsables t ON t.id_trabajador = n.id_trabajador AND t.activo = 1
+                  WHERE n.activo = 1
+                  GROUP BY COALESCE(NULLIF(t.direccion, ''), '(Sin asignar)')
+                  ORDER BY total DESC, direccion ASC";
+            $res = $this->conn->query($q)->fetchAll();
+            $out = [];
+            foreach ($res as $r) {
+                $out[] = ['direccion' => $r['direccion'], 'total' => (int)$r['total']];
+            }
+            return $out;
+        } catch (Exception $e) {
+            error_log("NuevoActivo::reportePorDireccion: " . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * Abreviatura de la sede según el catálogo de códigos de inventario.
+     * Ej.: "Sede Tunja" => "TJ", "Sede Sogamoso" => "SO", "Sede Parqueadero" => "COL".
+     */
+    public function abrevSede($sede) {
+        $map = [
+            'Tunja' => 'TJ', 'Sede Tunja' => 'TJ', 'principal Tunja' => 'TJ', 'Sede principal Tunja' => 'TJ', 'San Rafael Tunja' => 'TJ',
+            'Parque Memorial Jardines de Santa Isabel' => 'PSI', 'PMJSI' => 'PSI', 'Parque Memorial Santa Isabel' => 'PSI', 'Parque Memorial Jardines' => 'PSI',
+            'Sede Chiquinquirá' => 'CH', 'Chiquinquirá' => 'CH', 'Chiquinquira' => 'CH', 'Sede Quindío' => 'CH',
+            'Sede Villa de Leyva' => 'VL', 'Villa de Leyva' => 'VL',
+            'Sede Moniquirá' => 'MQ', 'Moniquirá' => 'MQ', 'Moniquira' => 'MQ',
+            'Sede Sogamoso' => 'SO', 'Sogamoso' => 'SO',
+            'Sede Santa Sofía' => 'SS', 'Santa Sofía' => 'SS', 'Santa Sofia' => 'SS',
+            'Sede Barbosa' => 'BB', 'Barbosa' => 'BB',
+            'Sede Parqueadero' => 'COL', 'Parqueadero' => 'COL',
+            'Sede Duitama' => 'DU', 'Duitama' => 'DU',
+        ];
+        $key = trim((string)$sede);
+        if ($key !== '') {
+            $k = preg_replace('/^Sede\s+/i', '', $key);
+            if (isset($map[$k])) return $map[$k];
+            if (isset($map[$key])) return $map[$key];
+        }
+        $palabras = preg_split('/[\s\-_]+/', trim((string)$key));
+        $ini = '';
+        foreach ($palabras as $p) {
+            if ($p === '') continue;
+            $ini .= strtoupper(substr($p, 0, 1));
+        }
+        return $ini === '' ? 'GEN' : strtoupper($ini);
+    }
+
+    /**
+     * Número de área a partir del nombre del área (catálogo de códigos de inventario).
+     */
+    public function numeroAreaDesdeNombre($areaNombre) {
+        $norm = function ($v) {
+            $s = strtolower(trim((string)$v));
+            $s = str_replace(['á', 'é', 'í', 'ó', 'ú', 'ñ'], ['a', 'e', 'i', 'o', 'u', 'n'], $s);
+            return preg_replace('/[^a-z0-9]/', '', $s);
+        };
+        $map = [
+            // Áreas de la Sede Tunja
+            'direccionadministrativa' => '01',
+            'direcciondeoperaciones' => '02',
+            'operaciones' => '02',
+            'direccionfinanciera' => '03',
+            'financiera' => '03',
+            'juridica' => '04',
+            'oficinagerencial' => '05',
+            'desarrollocorporativo' => '06',
+            'contabilidad' => '07',
+            'coordinacion' => '08',
+            'compras' => '09',
+            'laboratorio' => '10',
+            'tesoreria' => '11',
+            'recaudoycartera' => '12',
+            'talentohumano' => '13',
+            'sistemas' => '14',
+            'comercialprevisionyparque' => '15',
+            'experiencia' => '16',
+            'cctv' => '17',
+            'almacen' => '18',
+            'mercadeo' => '19',
+            'caja' => '20',
+            // Oficinas administrativas y áreas comunes
+            'oficinaadministrativa' => '02',
+            'gerencia' => '05',
+            'coordinaciondeservicios' => '08',
+        ];
+        $k = $norm($areaNombre);
+        if ($k !== '' && isset($map[$k])) return $map[$k];
+        return '00';
+    }
+
+    /**
+     * Genera el código fijo del activo con el formato de inventario:
+     * {ABREVIATURA_SEDE}-{NUMERO_AREA}-{ID}   (activos / enseres no vehiculares)
+     * {ABREVIATURA_SEDE}-{NUMERO_AREA}-{PLACA} (vehículos)
+     * Ej.: SO-02-147  o  COL-04-BME178
+     */
+    public function generarCodigoFijo($idNuevoActivo = null) {
+        $id = $idNuevoActivo !== null ? (int)$idNuevoActivo : (int)($this->id_nuevo_activo ?? 0);
+        $sede = '';
+        $placa = '';
+        $esVehiculo = false;
+        $areaNum = '00';
+        if ($id > 0) {
+            try {
+                $s = $this->conn->prepare("SELECT n.*, c.nombre AS cat_nombre FROM {$this->table} n INNER JOIN categorias_inventario c ON c.id_categoria = n.id_categoria WHERE n.id_nuevo_activo = :id AND n.activo = 1 LIMIT 1");
+                $s->bindValue(':id', $id, PDO::PARAM_INT);
+                $s->execute();
+                $row = $s->fetch();
+                if ($row) {
+                    $sede = trim((string)($row['sede'] ?? ''));
+                    $placa = strtoupper(trim((string)($row['codigo_placa'] ?? '')));
+                    $catNombre = (string)($row['cat_nombre'] ?? '');
+                    $esVehiculo = (stripos($catNombre, 'flota') !== false || stripos($catNombre, 'transporte') !== false);
+                    $areaNum = '00';
+                    if (!empty($row['id_trabajador'])) {
+                        $s2 = $this->conn->prepare("SELECT area, direccion FROM trabajadores_responsables WHERE id_trabajador = :id AND activo = 1 LIMIT 1");
+                        $s2->bindValue(':id', (int)$row['id_trabajador'], PDO::PARAM_INT);
+                        $s2->execute();
+                        $r2 = $s2->fetch();
+                        if ($r2) {
+                            $areaNombre = trim((string)($r2['area'] ?? ''));
+                            if ($sede === '') $sede = trim((string)($r2['direccion'] ?? ''));
+                            if ($areaNombre !== '') $areaNum = $this->numeroAreaDesdeNombre($areaNombre);
+                        }
+                    }
+                }
+            } catch (Exception $e) {
+                error_log("NuevoActivo::generarCodigoFijo: " . $e->getMessage());
+            }
+        }
+        $abrev = $this->abrevSede($sede);
+        if ($esVehiculo) {
+            // Vehículos: se elimina el código ID y se usa la placa.
+            // Formato: {ABREVIATURA_SEDE}-{NUMERO_AREA}-{PLACA}  Ej.: COL-04-BME178
+            $placaFinal = $placa !== '' ? $placa : strtoupper(trim((string)($this->codigo_placa ?? '')));
+            $placaFinal = (string)preg_replace('/[^A-Z0-9]/', '', (string)$placaFinal);
+            if ($placaFinal === '') $placaFinal = strtoupper(preg_replace('/[^A-Z0-9]/', '', (string)($this->codigo ?? '')));
+            if ($placaFinal === '') $placaFinal = '0';
+            return strtoupper($abrev) . '-' . $areaNum . '-' . $placaFinal;
+        }
+        // Activos / enseres: {ABREVIATURA_SEDE}-{NUMERO_AREA}-{ID}
+        // Ej.: SO-02-147
+        return strtoupper($abrev) . '-' . $areaNum . '-' . (string)$id;
+    }
+
+        /**
+     * Genera la imagen PNG (código de barras Code 128 + número) para el sticker del activo.
+     * Devuelve el contenido binario de la imagen en formato PNG.
+     * Dibujado localmente con GD, sin librerías externas.
+     */
+    public function generarImagenCodigoBarras($codigo, $ancho = 300, $alto = 120) {
+        // Para el código de barras se eliminan los guiones (menos barras); el guion solo se usa en el texto mostrado
+        $texto = strtoupper(preg_replace('/[^A-Z0-9]/', '', (string)$codigo));
+        if ($texto === '') $texto = '0';
+
+        // Tabla Code 128: 0-102 = valores, 103-105 = Start A/B/C, 106 = Stop
+        static $P = [
+            '212222','222122','222221','121223','121322','131222','122213','122312','132212','221213',
+            '221312','231212','112232','122132','122231','113222','123122','123221','223211','221132',
+            '221231','213212','223112','312131','311222','321122','321221','312212','322112','322211',
+            '212123','212321','232121','111323','131123','131321','112313','132113','132311','211313',
+            '231113','231311','112133','112331','132131','113123','113321','133121','313121','211331',
+            '231131','213113','213311','213131','311123','311321','331121','312113','312311','332111',
+            '314111','221411','431111','111224','111422','121124','121421','141122','141221','112214',
+            '112412','122114','122411','142112','142211','241211','221114','413111','241112','134111',
+            '111242','121142','121241','114212','124112','124211','411212','421112','421211','212141',
+            '214121','412121','111143','111341','131141','114113','114311','411113','411311','113141',
+            '114131','311141','411131','211412','211214','211232','2331112'
+        ];
+
+        // Subset B: valor = ASCII - 32
+        $valores = [104]; // Start B
+        $suma = 104;
+        $i = 1;
+        foreach (str_split($texto) as $ch) {
+            $v = ord($ch) - 32;
+            $valores[] = $v;
+            $suma += $v * $i;
+
+            $i++;
+        }
+        $valores[] = $suma % 103; // dígito de control
+        $valores[] = 106;         // Stop
+
+        $patron = '';
+        foreach ($valores as $v) $patron .= $P[$v];
+        $totalModulos = array_sum(array_map('intval', str_split($patron)));
+
+        $quiet = 6.3; // zona de respeto en módulos
+        $mod = 1.6;    // píxeles por módulo (barras más cortas / menos espacio ocupado)
+        $anchoImg = max((int)$ancho, ($totalModulos + 2 * $quiet) * $mod);
+        $altoImg  = max(60, (int)$alto);
+
+        $img = imagecreatetruecolor($anchoImg, $altoImg);
+        $fondo = imagecolorallocate($img, 255, 255, 255);
+        imagefill($img, 0, 0, $fondo);
+        $negro = imagecolorallocate($img, 0, 0, 0);
+
+        $altoBarras = max(40, (int)($altoImg * 0.55));
+        $yBarras = max(8, (int)(($altoImg - $altoBarras) / 2) - 8);
+
+        $x = (int)(($anchoImg - $totalModulos * $mod) / 2);
+        $esBarra = true;
+        foreach (str_split($patron) as $w) {
+            $px = (int)$w * $mod;
+            if ($esBarra) {
+                imagefilledrectangle($img, $x, $yBarras, $x + $px - 1, $yBarras + $altoBarras, $negro);
+            }
+            $x += $px;
+            $esBarra = !$esBarra;
+        }
+
+
+        // Número debajo de las barras
+        $font = 5;
+        $wTxt = strlen($texto) * imagefontwidth($font);
+        $xTxt = (int)(($anchoImg - $wTxt) / 2);
+        $yTxt = $altoImg - imagefontheight($font) - 6;
+        imagestring($img, $font, max(4, $xTxt), $yTxt, $texto, $negro);
+
+        ob_start();
+        imagepng($img, null, 0);
+        $data = ob_get_clean();
+        imagedestroy($img);
+        return $data;
     }
 
     public function existeCodigo($codigo, $excluirId = null) {
@@ -517,7 +939,7 @@ class NuevoActivo {
     }
 
     public function limpiarParaImportacion() {
-        foreach (['id_categoria','id_trabajador','codigo','codigo_serial','codigo_placa','fecha_ingreso','codigo_cuenta_contable','codigo_grupo_activo_fijo','descripcion','valor','nombre','sede','estado','responsable_general'] as $p) {
+        foreach (['id_categoria','id_trabajador','id_almacen','codigo','codigo_serial','codigo_placa','fecha_ingreso','codigo_cuenta_contable','codigo_grupo_activo_fijo','descripcion','valor','nombre','sede','estado'] as $p) {
             $this->$p = null;
         }
         $this->id_nuevo_activo = null;

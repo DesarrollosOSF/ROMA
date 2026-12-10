@@ -364,6 +364,20 @@ class Usuario {
     }
 
     /**
+     * Roles cuya vista de órdenes se limita a las que ellos mismos solicitaron.
+     * El Director NO está aquí: ve el listado completo (solo lectura, ya que sus
+     * permisos no incluyen editar/eliminar/asignar). Para volver a restringirlo,
+     * basta con agregar 'director' a este arreglo.
+     */
+    public static function rolesLimitadosASusOrdenes() {
+        return ['jefe'];
+    }
+
+    public static function limitaOrdenesAlSolicitante($rol) {
+        return in_array($rol, self::rolesLimitadosASusOrdenes(), true);
+    }
+
+    /**
      * Verificar si puede crear solicitudes
      */
     public static function puedeCrearSolicitudes($rol) {
