@@ -23,6 +23,7 @@ class OrdenTrabajo {
     public $descripcion_detallada;
     public $estado_proceso;
     public $fecha_limite_ejecucion;
+    public $tiempo_estimado_horas;
     public $usuario_creacion;
 
     public function __construct() {
@@ -419,14 +420,23 @@ class OrdenTrabajo {
     public function crear() {
         $this->numero_radicado = $this->generarNumeroRadicado();
 
+        // Calcular tiempo estimado en horas basado en la diferencia entre creación y fecha límite
+        $tiempo_estimado = $this->tiempo_estimado_horas;
+        if ($tiempo_estimado === null && !empty($this->fecha_limite_ejecucion)) {
+            $fecha_creacion = new DateTime();
+            $fecha_limite = new DateTime($this->fecha_limite_ejecucion);
+            $diff = $fecha_creacion->diff($fecha_limite);
+            $tiempo_estimado = round(($diff->days * 24) + ($diff->h) + ($diff->i / 60), 2);
+        }
+
         $query = "INSERT INTO " . $this->table . " 
                   (numero_radicado, id_activo, id_solicitud, id_solicitante, id_usuario_asignado,
                    tipo_mantenimiento, nivel_criticidad, descripcion_corta, descripcion_detallada,
-                   estado_proceso, fecha_limite_ejecucion, usuario_creacion)
+                   estado_proceso, fecha_limite_ejecucion, tiempo_estimado_horas, usuario_creacion)
                   VALUES 
                   (:numero_radicado, :id_activo, :id_solicitud, :id_solicitante, :id_usuario_asignado,
                    :tipo_mantenimiento, :nivel_criticidad, :descripcion_corta, :descripcion_detallada,
-                   :estado_proceso, :fecha_limite_ejecucion, :usuario_creacion)";
+                   :estado_proceso, :fecha_limite_ejecucion, :tiempo_estimado_horas, :usuario_creacion)";
 
         $stmt = $this->conn->prepare($query);
 
@@ -448,6 +458,7 @@ class OrdenTrabajo {
         $stmt->bindParam(':descripcion_detallada', $this->descripcion_detallada);
         $stmt->bindParam(':estado_proceso', $this->estado_proceso);
         $stmt->bindParam(':fecha_limite_ejecucion', $this->fecha_limite_ejecucion);
+        $stmt->bindParam(':tiempo_estimado_horas', $tiempo_estimado);
         $stmt->bindParam(':usuario_creacion', $this->usuario_creacion, PDO::PARAM_INT);
 
         if ($stmt->execute()) {
@@ -462,6 +473,15 @@ class OrdenTrabajo {
      * Actualizar orden
      */
     public function actualizar() {
+        // Recalcular tiempo estimado si cambió la fecha límite
+        $tiempo_estimado = $this->tiempo_estimado_horas;
+        if ($tiempo_estimado === null && !empty($this->fecha_limite_ejecucion)) {
+            $fecha_creacion = new DateTime();
+            $fecha_limite = new DateTime($this->fecha_limite_ejecucion);
+            $diff = $fecha_creacion->diff($fecha_limite);
+            $tiempo_estimado = round(($diff->days * 24) + ($diff->h) + ($diff->i / 60), 2);
+        }
+
         $query = "UPDATE " . $this->table . " SET
                   id_activo = :id_activo,
                   id_usuario_asignado = :id_usuario_asignado,
@@ -470,7 +490,8 @@ class OrdenTrabajo {
                   descripcion_corta = :descripcion_corta,
                   descripcion_detallada = :descripcion_detallada,
                   estado_proceso = :estado_proceso,
-                  fecha_limite_ejecucion = :fecha_limite_ejecucion
+                  fecha_limite_ejecucion = :fecha_limite_ejecucion,
+                  tiempo_estimado_horas = :tiempo_estimado_horas
                   WHERE id_orden = :id_orden";
 
         $stmt = $this->conn->prepare($query);
@@ -489,6 +510,7 @@ class OrdenTrabajo {
         $stmt->bindParam(':descripcion_detallada', $this->descripcion_detallada);
         $stmt->bindParam(':estado_proceso', $this->estado_proceso);
         $stmt->bindParam(':fecha_limite_ejecucion', $this->fecha_limite_ejecucion);
+        $stmt->bindParam(':tiempo_estimado_horas', $tiempo_estimado);
 
         return $stmt->execute();
     }
@@ -689,7 +711,7 @@ class OrdenTrabajo {
         $stmt->bindParam(':id_orden', $id_orden, PDO::PARAM_INT);
         
         if ($stmt->execute()) {
-            // Registrar en historial
+            // Registrar en historial general
             $this->registrarHistorial(
                 $id_orden,
                 $id_usuario,
@@ -700,6 +722,15 @@ class OrdenTrabajo {
                 $nuevo_estado,
                 $comentario ?: 'Estado cambiado',
                 $ruta_evidencia
+            );
+            
+            // Registrar en historial de estados para trazabilidad de tiempos
+            $this->registrarCambioEstado(
+                $id_orden,
+                $estado_anterior,
+                $nuevo_estado,
+                $id_usuario,
+                $comentario ?: 'Estado cambiado a ' . $nuevo_estado
             );
             
             // Si hay comentario, agregarlo también
@@ -784,6 +815,86 @@ class OrdenTrabajo {
         $stmt->bindParam(':fecha_limite', $fecha_limite);
         
         return $stmt->execute();
+    }
+
+    /**
+     * Registra un cambio de estado en la tabla de historial de estados
+     */
+    public function registrarCambioEstado($id_orden, $estado_anterior, $estado_nuevo, $id_usuario, $comentario = null) {
+        $query = "INSERT INTO ordenes_estados_historial 
+                  (id_orden, estado_anterior, estado_nuevo, id_usuario, comentario)
+                  VALUES 
+                  (:id_orden, :estado_anterior, :estado_nuevo, :id_usuario, :comentario)";
+        $stmt = $this->conn->prepare($query);
+        $stmt->bindParam(':id_orden', $id_orden, PDO::PARAM_INT);
+        $stmt->bindParam(':estado_anterior', $estado_anterior);
+        $stmt->bindParam(':estado_nuevo', $estado_nuevo);
+        $stmt->bindParam(':id_usuario', $id_usuario, PDO::PARAM_INT);
+        $stmt->bindParam(':comentario', $comentario);
+        return $stmt->execute();
+    }
+
+    /**
+     * Obtiene el historial de estados de una orden con fechas
+     */
+    public function obtenerHistorialEstados($id_orden) {
+        $query = "SELECT h.*, u.nombre as nombre_usuario
+                  FROM ordenes_estados_historial h
+                  LEFT JOIN usuarios u ON h.id_usuario = u.id_usuario
+                  WHERE h.id_orden = :id_orden
+                  ORDER BY h.fecha_cambio ASC";
+        $stmt = $this->conn->prepare($query);
+        $stmt->bindParam(':id_orden', $id_orden, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Calcula días hábiles entre dos fechas (excluye fines de semana)
+     */
+    public static function calcularDiasHabiles($fecha_inicio, $fecha_fin) {
+        $inicio = new DateTime($fecha_inicio);
+        $fin = new DateTime($fecha_fin);
+        $dias_habiles = 0;
+        $interval = DateInterval::createFromDateString('1 day');
+        $period = new DatePeriod($inicio, $interval, $fin->modify('+1 day'));
+        foreach ($period as $fecha) {
+            if ($fecha->format('N') < 6) { // 1=lunes, ..., 5=viernes
+                $dias_habiles++;
+            }
+        }
+        return $dias_habiles;
+    }
+
+    /**
+     * Calcula el tiempo transcurrido entre dos estados en horas y días hábiles
+     */
+    public function obtenerTiemposEstado($id_orden) {
+        $historial = $this->obtenerHistorialEstados($id_orden);
+        $tiempos = [];
+        for ($i = 0; $i < count($historial) - 1; $i++) {
+            $fecha_inicio = $historial[$i]['fecha_cambio'];
+            $fecha_fin = $historial[$i + 1]['fecha_cambio'];
+            $estado_desde = $historial[$i]['estado_nuevo'];
+            $estado_hasta = $historial[$i + 1]['estado_nuevo'];
+            
+            $dt_inicio = new DateTime($fecha_inicio);
+            $dt_fin = new DateTime($fecha_fin);
+            $diff = $dt_inicio->diff($dt_fin);
+            $horas = round(($diff->days * 24) + $diff->h + ($diff->i / 60), 2);
+            $dias_habiles = self::calcularDiasHabiles($fecha_inicio, $fecha_fin);
+            
+            $tiempos[] = [
+                'estado_desde' => $estado_desde,
+                'estado_hasta' => $estado_hasta,
+                'fecha_inicio' => $fecha_inicio,
+                'fecha_fin' => $fecha_fin,
+                'horas' => $horas,
+                'dias_habiles' => $dias_habiles,
+                'usuario' => $historial[$i + 1]['nombre_usuario'] ?? ''
+            ];
+        }
+        return $tiempos;
     }
 }
 

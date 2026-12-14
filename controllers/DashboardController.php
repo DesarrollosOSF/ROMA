@@ -142,7 +142,7 @@ class DashboardController {
             // Órdenes pendientes
             $params = [];
             $query = "SELECT COUNT(*) as total FROM ordenes_trabajo ot 
-                      WHERE ot.activo = 1 AND ot.estado_proceso IN ('recibido', 'en_proceso')";
+                      WHERE ot.activo = 1 AND ot.estado_proceso IN ('solicitado', 'planificado', 'en_ejecucion', 'en_espera', 'por_validar')";
             $query = $this->aplicarFiltroOrdenes($query, $rol, $usuario_id, $params, 'ot');
             $stmt = $conn->prepare($query);
             foreach ($params as $key => $value) {
@@ -154,7 +154,7 @@ class DashboardController {
             // Órdenes finalizadas
             $params = [];
             $query = "SELECT COUNT(*) as total FROM ordenes_trabajo ot 
-                      WHERE ot.activo = 1 AND ot.estado_proceso = 'finalizado'";
+                      WHERE ot.activo = 1 AND ot.estado_proceso = 'cerrado'";
             $query = $this->aplicarFiltroOrdenes($query, $rol, $usuario_id, $params, 'ot');
             $stmt = $conn->prepare($query);
             foreach ($params as $key => $value) {
@@ -167,7 +167,7 @@ class DashboardController {
             $params = [];
             $query = "SELECT COUNT(*) as total FROM ordenes_trabajo ot 
                       WHERE ot.activo = 1 
-                      AND ot.estado_proceso IN ('recibido', 'en_proceso')
+                      AND ot.estado_proceso IN ('solicitado', 'planificado', 'en_ejecucion', 'en_espera', 'por_validar')
                       AND ot.fecha_limite_ejecucion IS NOT NULL
                       AND ot.fecha_limite_ejecucion <= DATE_ADD(CURDATE(), INTERVAL 3 DAY)";
             $query = $this->aplicarFiltroOrdenes($query, $rol, $usuario_id, $params, 'ot');
@@ -182,7 +182,7 @@ class DashboardController {
             $params = [];
             $query = "SELECT COUNT(*) as total FROM ordenes_trabajo ot 
                       WHERE ot.activo = 1 
-                      AND ot.estado_proceso IN ('recibido', 'en_proceso')
+                      AND ot.estado_proceso IN ('solicitado', 'planificado', 'en_ejecucion', 'en_espera', 'por_validar')
                       AND ot.nivel_criticidad IN ('critica', 'alta')";
             $query = $this->aplicarFiltroOrdenes($query, $rol, $usuario_id, $params, 'ot');
             $stmt = $conn->prepare($query);
@@ -197,7 +197,7 @@ class DashboardController {
             $query = "SELECT AVG(TIMESTAMPDIFF(HOUR, fecha_creacion, fecha_actualizacion)) as horas_promedio
                       FROM ordenes_trabajo ot
                       WHERE ot.activo = 1 
-                      AND ot.estado_proceso = 'finalizado'
+                      AND ot.estado_proceso = 'cerrado'
                       AND ot.fecha_actualizacion >= DATE_SUB(NOW(), INTERVAL 30 DAY)";
             $query = $this->aplicarFiltroOrdenes($query, $rol, $usuario_id, $params, 'ot');
             $stmt = $conn->prepare($query);
@@ -409,7 +409,7 @@ class DashboardController {
         $query = "SELECT a.id_activo, a.nombre_activo, a.codigo_interno,
                          SUM(CASE WHEN ot.nivel_criticidad = 'critica' THEN 1 ELSE 0 END) as criticas,
                          SUM(CASE WHEN ot.nivel_criticidad = 'alta' THEN 1 ELSE 0 END) as altas,
-                         SUM(CASE WHEN ot.estado_proceso <> 'finalizado' THEN 1 ELSE 0 END) as abiertas
+                         SUM(CASE WHEN ot.estado_proceso <> 'cerrado' THEN 1 ELSE 0 END) as abiertas
                   FROM activos a
                   LEFT JOIN ordenes_trabajo ot ON ot.id_activo = a.id_activo AND ot.activo = 1
                   WHERE a.activo = 1
@@ -433,7 +433,7 @@ class DashboardController {
                   FROM ordenes_trabajo ot
                   LEFT JOIN activos a ON ot.id_activo = a.id_activo
                   WHERE ot.activo = 1
-                  AND ot.estado_proceso IN ('recibido', 'en_proceso')
+                  AND ot.estado_proceso IN ('solicitado', 'planificado', 'en_ejecucion', 'en_espera', 'por_validar')
                   AND ot.nivel_criticidad IN ('critica', 'alta')";
 
         $params = [];
@@ -457,9 +457,9 @@ class DashboardController {
         $conn = $database->getConnection();
 
         $query = "SELECT u.id_usuario, u.nombre,
-                         SUM(CASE WHEN ot.estado_proceso = 'finalizado' THEN 1 ELSE 0 END) as finalizadas,
-                         SUM(CASE WHEN ot.estado_proceso IN ('recibido','en_proceso') THEN 1 ELSE 0 END) as abiertas,
-                         AVG(CASE WHEN ot.estado_proceso = 'finalizado'
+                         SUM(CASE WHEN ot.estado_proceso = 'cerrado' THEN 1 ELSE 0 END) as finalizadas,
+                         SUM(CASE WHEN ot.estado_proceso IN ('solicitado','planificado','en_ejecucion','en_espera','por_validar') THEN 1 ELSE 0 END) as abiertas,
+                         AVG(CASE WHEN ot.estado_proceso = 'cerrado'
                                   THEN TIMESTAMPDIFF(HOUR, ot.fecha_creacion, ot.fecha_actualizacion)
                                   ELSE NULL END) as horas_promedio
                   FROM usuarios u
@@ -484,7 +484,7 @@ class DashboardController {
                          AVG(TIMESTAMPDIFF(HOUR, ot.fecha_creacion, ot.fecha_actualizacion)) as horas_promedio
                   FROM ordenes_trabajo ot
                   WHERE ot.activo = 1
-                  AND ot.estado_proceso = 'finalizado'
+                  AND ot.estado_proceso = 'cerrado'
                   AND ot.fecha_actualizacion >= DATE_SUB(NOW(), INTERVAL 14 DAY)";
 
         $params = [];
