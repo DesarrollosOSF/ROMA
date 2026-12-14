@@ -28,6 +28,13 @@ if ($documentRoot && $basePath) {
 }
 
 define('BASE_URL', $baseUri);
+
+// Modo Navideño (nieve, luces y colores festivos). Poner en false para
+// desactivarlo para TODOS los usuarios. Cada usuario además puede apagarlo
+// con el botón flotante (se guarda en su navegador).
+if (!defined('NAVIDAD_HABILITADO')) {
+    define('NAVIDAD_HABILITADO', true);
+}
 define('BASE_PATH', $basePath . '/');
 
 // Configuración de autenticación para API
@@ -116,6 +123,18 @@ define('ASSIGNED_AREAS', [
     'sig' => 'Sig',
     'contabilidad' => 'Contabilidad',
     'recaudo_cartera' => 'Recaudo y Cartera'
+]);
+
+// Direcciones de la organización y sus áreas (responsables de activos y formato)
+define('DIRECCIONES_AREAS', [
+    'Operaciones' => ['Parque', 'Mantenimiento', 'Operaciones', 'Vehículos'],
+    'Servicios' => ['Servicios', 'SerFUN', 'Servicios Generales', 'Coordinación de servicios'],
+    'Financiera' => ['Recaudo', 'Compras', 'Tesorería', 'Contabilidad', 'Sedes', 'SENA'],
+    'Gerencia General' => ['Gerencia General', 'Control Interno', 'B.I', 'Jurídica'],
+    'Comercial Previsión' => ['Comercial Previsión', 'Mercadeo'],
+    'Comercial Parque Memorial' => ['Comercial Parque Memorial'],
+    'Administrativa y TH' => ['Talento Humano', 'Gestión Documental', 'Sistemas', 'SIG'],
+    'Experiencia' => ['Experiencia'],
 ]);
 
 // Ubicaciones predefinidas para activos

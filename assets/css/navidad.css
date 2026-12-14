@@ -1,0 +1,158 @@
+/**
+ * Modo Navideño - Sistema ROMA
+ * Todo está bajo html.navidad: al quitar esa clase la app vuelve a su aspecto normal.
+ */
+
+/* ---------- Capa de nieve ---------- */
+.navidad-nieve {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;   /* nunca bloquea clics */
+    z-index: 1500;
+}
+
+/* ---------- Luces ---------- */
+.navidad-luces {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 26px;
+    pointer-events: none;
+    z-index: 1100;
+    overflow: hidden;
+}
+.navidad-luces::before {            /* cable */
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: -2%;
+    width: 104%;
+    height: 10px;
+    border-bottom: 2px solid #14532d;
+    border-radius: 0 0 50% 50% / 0 0 100% 100%;
+    opacity: .9;
+}
+.navidad-bombillo {
+    position: absolute;
+    top: 8px;
+    width: 10px;
+    height: 15px;
+    border-radius: 50% 50% 50% 50% / 35% 35% 65% 65%;
+    background: var(--luz, #ef4444);
+    box-shadow: 0 0 8px 2px var(--luz, #ef4444);
+    animation: navidad-parpadeo 1.8s ease-in-out infinite;
+}
+.navidad-bombillo::before {         /* casquillo */
+    content: "";
+    position: absolute;
+    top: -4px;
+    left: 2px;
+    width: 6px;
+    height: 5px;
+    background: #14532d;
+    border-radius: 1px;
+}
+@keyframes navidad-parpadeo {
+    0%, 100% { opacity: 1;   filter: brightness(1.15); }
+    50%      { opacity: .35; filter: brightness(.7); }
+}
+
+/* ---------- Navbar y footer ---------- */
+
+html.navidad .navbar-brand .brand-text span::after {
+    content: " 🎄";
+}
+
+
+html.navidad .footer p::after {
+    content: "  ·  ¡Felices fiestas! 🎅";
+}
+html.navidad body {
+    background-image:
+        radial-gradient(circle at 10% 0%, rgba(239, 68, 68, .06), transparent 40%),
+        radial-gradient(circle at 90% 100%, rgba(34, 197, 94, .07), transparent 40%);
+}
+
+/* ---------- Login ---------- */
+html.navidad .login-container {
+    background:
+        radial-gradient(circle at 20% 15%, rgba(116, 128, 243, 0.18), transparent 35%),
+        radial-gradient(circle at 85% 85%, rgba(56, 54, 148, 0.1), transparent 40%),
+        linear-gradient(135deg, #142053 0%, #163b65 35%, #1b5c99 100%);
+}
+html.navidad .login-card {
+    border-top: 6px solid #2fe21e;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, .45), 0 0 0 4px rgba(250, 204, 21, .35);
+}
+html.navidad .login-header i {
+    color: #2032cf;
+}
+html.navidad .login-header h1 {
+    color: #1b3ca8;
+}
+html.navidad .login-form input:focus {
+    border-color: #16a34a;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, .18);
+}
+html.navidad .login-form button {
+    background: linear-gradient(135deg, #1c26b9, #210891);
+}
+html.navidad .login-form button:hover {
+    background: linear-gradient(135deg, #231b99, #1c2cb9);
+}
+.navidad-saludo {
+    display: inline-block;
+    margin-bottom: .9rem;
+    padding: .3rem .9rem;
+    border-radius: 999px;
+    background: #fef2f2;
+    color: #991b1b;
+    font-weight: 600;
+    font-size: .9rem;
+    letter-spacing: .02em;
+    border: 1px dashed #dc2626;
+}
+
+/* ---------- Botón para activar/desactivar ---------- */
+.navidad-toggle {
+    position: fixed;
+    left: 14px;
+    bottom: 14px;
+    z-index: 1600;
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    padding: .5rem .85rem;
+    border: 1px solid rgba(0, 0, 0, .12);
+    border-radius: 999px;
+    background: #ffffff;
+    color: #334155;
+    font: 600 .8rem/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+.navidad-toggle:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0, 0, 0, .25); }
+.navidad-toggle:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+html.navidad .navidad-toggle {
+    background: #166534;
+    color: #fff;
+    border-color: #facc15;
+}
+.navidad-toggle-icono { font-size: 1.05rem; }
+
+@media (max-width: 600px) {
+    .navidad-toggle-texto { display: none; }   /* en móvil solo el ícono */
+    .navidad-toggle { padding: .55rem .7rem; }
+}
+
+/* ---------- Accesibilidad ---------- */
+@media (prefers-reduced-motion: reduce) {
+    .navidad-bombillo { animation: none; }
+}
+@media print {
+    .navidad-nieve, .navidad-luces, .navidad-toggle, .navidad-saludo { display: none !important; }
+}

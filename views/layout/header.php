@@ -14,6 +14,11 @@
     
     <link rel="stylesheet" href="<?php echo BASE_URL; ?>assets/css/style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <?php if (!defined('NAVIDAD_HABILITADO') || NAVIDAD_HABILITADO): ?>
+    <!-- Modo Navideño -->
+    <link rel="stylesheet" href="<?php echo BASE_URL; ?>assets/css/navidad.css?v=<?php echo @filemtime(__DIR__ . '/../../assets/css/navidad.css'); ?>">
+    <script src="<?php echo BASE_URL; ?>assets/js/navidad.js?v=<?php echo @filemtime(__DIR__ . '/../../assets/js/navidad.js'); ?>"></script>
+    <?php endif; ?>
     <script>
         // Variable global para BASE_URL en JavaScript
         window.BASE_URL = '<?php echo BASE_URL; ?>';
@@ -91,7 +96,7 @@
                 <li class="nav-item-dropdown">
                     <a href="<?php echo BASE_URL; ?>index.php?action=nuevos_activos"
                        class="<?php echo (isset($_GET['action']) && $_GET['action'] === 'nuevos_activos') ? 'active' : ''; ?>">
-                        <i class="fas fa-boxes"></i> Nuevos Activos
+                        <i class="fas fa-boxes"></i> Administración Activos
                         <i class="fas fa-chevron-down dropdown-icon"></i>
                     </a>
                     <ul class="dropdown-menu">
@@ -106,6 +111,9 @@
                             <i class="fas fa-file-upload"></i> Carga Masiva
                         </a></li>
                         <?php endif; ?>
+                        <li><a href="<?php echo BASE_URL; ?>index.php?action=nuevos_activos&subaction=almacen">
+                            <i class="fas fa-warehouse"></i> Almacén
+                        </a></li>
                         <?php if (Usuario::tienePermiso($rol_actual, 'generar_formato_nuevos')): ?>
                         <li><a href="<?php echo BASE_URL; ?>index.php?action=nuevos_activos&subaction=formato">
                             <i class="fas fa-file-pdf"></i> Formato Inventario
@@ -198,7 +206,7 @@
                             <div class="notifications-list" id="notificationsList">
                                 <div class="notification-empty">
                                     <i class="fas fa-bell-slash"></i>
-                                    <p>No hay notificaciones</p>
+                                    <p>No hay notificaciones de hoy</p>
                                 </div>
                             </div>
                         </div>

@@ -55,7 +55,7 @@ function asegurarAccesoOrden(array $orden, array $usuario): void
         ApiResponse::error('No tiene permisos para acceder a esta orden.', 403);
     }
 
-    if (in_array($rol, ['jefe', 'director'], true) && (int)$orden['id_solicitante'] !== (int)$usuarioId) {
+    if (Usuario::limitaOrdenesAlSolicitante($rol) && (int)$orden['id_solicitante'] !== (int)$usuarioId) {
         ApiResponse::error('No tiene permisos para acceder a esta orden.', 403);
     }
 }
@@ -149,7 +149,7 @@ function construirFiltrosListado(array $usuario): array
         $filtros['asignado_a'] = $usuario['id_usuario'];
     }
 
-    if (in_array($usuario['rol'], ['jefe', 'director'], true)) {
+    if (Usuario::limitaOrdenesAlSolicitante($usuario['rol'])) {
         $filtros['solicitante'] = $usuario['id_usuario'];
     }
 
@@ -405,4 +405,3 @@ try {
     error_log('API Órdenes: ' . $e->getMessage());
     ApiResponse::error('Error interno del servidor', 500);
 }
-

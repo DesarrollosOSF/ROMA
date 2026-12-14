@@ -77,14 +77,14 @@ $fd = function ($v) {
         </tr>
         <tr>
             <td><span class="label">Cargo:</span> <?php echo htmlspecialchars($f($t['cargo'])); ?></td>
-            <td><span class="label">Área / Dependencia:</span> <?php echo htmlspecialchars($f($t['area'])); ?></td>
+            <td><span class="label">Dirección:</span> <?php echo htmlspecialchars($f($t['direccion'] ?? $t['area'])); ?></td>
         </tr>
         <tr>
+            <td><span class="label">Área:</span> <?php echo htmlspecialchars($f($t['area'])); ?></td>
             <td><span class="label">Tipo de Vinculación:</span> <?php echo htmlspecialchars($f($t['vinculacion'])); ?></td>
-            <td><span class="label">Centro de Costo:</span> <?php echo htmlspecialchars($f($t['centro_costo'])); ?></td>
         </tr>
         <tr>
-            <td><span class="label">Jefe Inmediato:</span> <?php echo htmlspecialchars($f($t['jefe'])); ?></td>
+            <td><span class="label">Centro de Costo:</span> <?php echo htmlspecialchars($f($t['centro_costo'])); ?></td>
             <td><span class="label">Fecha de Ingreso:</span> <?php echo htmlspecialchars($fd($t['ingreso'])); ?></td>
         </tr>
     </table>
@@ -186,10 +186,14 @@ $fd = function ($v) {
         </div>
         <div class="firma">
             <div class="linea">
-                <strong>Firma del Responsable de Inventarios</strong><br>
+                <strong>Firma del Director / Responsable de Inventarios</strong><br>
+                Dirección: <?php echo htmlspecialchars($f($resp['direccion'] ?? '')); ?><br>
                 Nombre: <?php echo htmlspecialchars($f($resp['nombre'])); ?><br>
                 Cargo: <?php echo htmlspecialchars($f($resp['cargo'])); ?><br>
-                Fecha: <?php echo htmlspecialchars($fd($resp['fecha'])); ?>
+                Fecha: <?php echo htmlspecialchars($fd($resp['fecha'])); ?><br>
+                <?php if (!empty(trim((string)($formato['obs_generales'] ?? '')))): ?>
+                    <span class="small">Observación: <?php echo htmlspecialchars($formato['obs_generales']); ?></span>
+                <?php endif; ?>
             </div>
         </div>
     </div>
