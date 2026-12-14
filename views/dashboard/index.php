@@ -519,7 +519,7 @@ $es_admin = Usuario::esAdminGeneral($rol_actual);
                                         $class = $estado_class[$orden['estado_proceso']] ?? 'badge-secondary';
                                         ?>
                                         <span class="badge <?php echo $class; ?>">
-                                            <?php echo ORDER_STATES[$orden['estado_proceso']] ?? $orden['estado_proceso']; ?>
+                                            <?php echo (ORDER_STATES[$orden['estado_proceso']]['titulo'] ?? $orden['estado_proceso']); ?>
                                         </span>
                                     </td>
                                     <td>
@@ -628,7 +628,7 @@ $es_admin = Usuario::esAdminGeneral($rol_actual);
                                         $class = $estado_class[$orden['estado_proceso']] ?? 'badge-secondary';
                                         ?>
                                         <span class="badge <?php echo $class; ?>">
-                                            <?php echo ORDER_STATES[$orden['estado_proceso']] ?? $orden['estado_proceso']; ?>
+                                            <?php echo (ORDER_STATES[$orden['estado_proceso']]['titulo'] ?? $orden['estado_proceso']); ?>
                                         </span>
                                     </td>
                                     <td>
@@ -740,7 +740,7 @@ if ($puede_ver_activos && !empty($activos_por_categoria)) {
 
 if ($puede_ver_ordenes && !empty($ordenes_por_estado)) {
     foreach ($ordenes_por_estado as $item) {
-        $chartOrdenesEstado['labels'][] = ORDER_STATES[$item['estado_proceso']] ?? $item['estado_proceso'];
+        $chartOrdenesEstado['labels'][] = (ORDER_STATES[$item['estado_proceso']]['titulo'] ?? $item['estado_proceso']);
         $chartOrdenesEstado['data'][] = $item['cantidad'];
     }
 }

@@ -71,16 +71,11 @@ define('MAINTENANCE_TYPES', [
     'instalacion' => 'Instalación',
     'correctivo' => 'Correctivo',
     'preventivo' => 'Preventivo',
+    'predictivo' => 'Predictivo',
+    'rutinario' => 'Rutinario',
     'documentos_tramites' => 'Documentos y Trámites'
 ]);
 
-// Estados de órdenes de trabajo
-define('ORDER_STATES', [
-    'recibido' => 'Recibido',
-    'en_proceso' => 'En Proceso',
-    'rechazado' => 'Rechazado',
-    'finalizado' => 'Finalizado'
-]);
 
 // Estados de solicitudes
 define('REQUEST_STATES', [
@@ -125,17 +120,6 @@ define('ASSIGNED_AREAS', [
     'recaudo_cartera' => 'Recaudo y Cartera'
 ]);
 
-// Direcciones de la organización y sus áreas (responsables de activos y formato)
-define('DIRECCIONES_AREAS', [
-    'Operaciones' => ['Parque', 'Mantenimiento', 'Operaciones', 'Vehículos'],
-    'Servicios' => ['Servicios', 'SerFUN', 'Servicios Generales', 'Coordinación de servicios'],
-    'Financiera' => ['Recaudo', 'Compras', 'Tesorería', 'Contabilidad', 'Sedes', 'SENA'],
-    'Gerencia General' => ['Gerencia General', 'Control Interno', 'B.I', 'Jurídica'],
-    'Comercial Previsión' => ['Comercial Previsión', 'Mercadeo'],
-    'Comercial Parque Memorial' => ['Comercial Parque Memorial'],
-    'Administrativa y TH' => ['Talento Humano', 'Gestión Documental', 'Sistemas', 'SIG'],
-    'Experiencia' => ['Experiencia'],
-]);
 
 // Ubicaciones predefinidas para activos
 define('ASSET_LOCATIONS', [
@@ -153,6 +137,28 @@ define('ASSET_LOCATIONS', [
     'Centro de Operaciones'
 ]);
 
+// Direcciones de la organización y sus áreas (responsables de activos y formato)
+define('DIRECCIONES_AREAS', [
+    'Operaciones' => ['Parque', 'Mantenimiento', 'Operaciones', 'Vehículos'],
+    'Servicios' => ['Servicios', 'SerFUN', 'Servicios Generales', 'Coordinación de servicios'],
+    'Financiera' => ['Recaudo', 'Compras', 'Tesorería', 'Contabilidad', 'Sedes', 'SENA'],
+    'Gerencia General' => ['Gerencia General', 'Control Interno', 'B.I', 'Jurídica'],
+    'Comercial Previsión' => ['Comercial Previsión', 'Mercadeo'],
+    'Comercial Parque Memorial' => ['Comercial Parque Memorial'],
+    'Administrativa y TH' => ['Talento Humano', 'Gestión Documental', 'Sistemas', 'SIG'],
+    'Experiencia' => ['Experiencia'],
+]);
+
+// Estados de órdenes de trabajo (clave => ['titulo' => ..., 'descripcion' => ...])
+define('ORDER_STATES', [
+    'solicitado'  => ['titulo' => 'Solicitado',  'descripcion' => 'Reporte ingresado o preventiva generada automáticamente. Aún sin revisar.'],
+    'planificado' => ['titulo' => 'Planificado', 'descripcion' => 'Ya tiene prioridad, repuestos verificados, técnico asignado y fecha tentativa.'],
+    'en_ejecucion'=> ['titulo' => 'En Ejecución','descripcion' => 'El técnico ya está interviniendo el activo o en sitio trabajando.'],
+    'en_espera'   => ['titulo' => 'En Espera',   'descripcion' => 'El trabajo no puede iniciar o continuar por un bloqueo externo al técnico.'],
+    'por_validar' => ['titulo' => 'Por Validar', 'descripcion' => 'Trabajo físico terminado; equipo operando y listo para visto bueno.'],
+    'cerrado'     => ['titulo' => 'Cerrado',     'descripcion' => 'Trabajo aceptado conforme, horas y materiales registrados.'],
+    'devuelto'    => ['titulo' => 'Devuelto',    'descripcion' => 'El trabajo ha sido devuelto por falta de condiciones para completar el VoBo.'],
+    'rechazado'   => ['titulo' => 'Rechazado',   'descripcion' => 'Es cuando el ajuste solicitado es improcedente, no es autorizado por la organización o genera riesgos a las personas o a la misma organización.']
+]);
 // Headers CORS para API (solo se aplican en archivos de API)
 // Estos headers se configuran directamente en los archivos de API
-

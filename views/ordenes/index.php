@@ -55,14 +55,14 @@ require_once __DIR__ . '/../../models/Usuario.php';
                     <label>Estado</label>
                     <select name="estado">
                         <option value="">Activas (sin finalizadas)</option>
-                        <?php foreach ($estados as $key => $nombre): ?>
+                        <?php foreach ($estados as $key => $info): ?>
                             <option value="<?php echo $key; ?>" 
                                     <?php echo (isset($_GET['estado']) && $_GET['estado'] === $key) ? 'selected' : ''; ?>>
-                                <?php echo $nombre; ?>
+                                <?php echo $info['titulo']; ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
-                    <small class="text-muted">Por defecto no se muestran órdenes finalizadas. Seleccione "Finalizado" para verlas.</small>
+                    <small class="text-muted">Por defecto no se muestran órdenes finalizadas. Seleccione "Cerrado" para verlas.</small>
                 </div>
                 
                 <div class="form-group">
@@ -177,6 +177,7 @@ require_once __DIR__ . '/../../models/Usuario.php';
                             <th>Criticidad</th>
                             <th>Estado</th>
                             <th>Asignado a</th>
+                            <th>Tiempo Est. (h)</th>
                             <th>Fecha Límite</th>
                             <th>Acciones</th>
                         </tr>
@@ -218,15 +219,20 @@ require_once __DIR__ . '/../../models/Usuario.php';
                                 <td>
                                     <?php
                                     $estado_class = [
-                                        'recibido' => 'badge-recibido',
-                                        'en_proceso' => 'badge-en_proceso',
-                                        'rechazado' => 'badge-rechazado',
-                                        'finalizado' => 'badge-finalizado'
+                                        'solicitado' => 'badge-solicitado',
+                                        'planificado' => 'badge-planificado',
+                                        'en_ejecucion' => 'badge-en_ejecucion',
+                                        'en_espera' => 'badge-en_espera',
+                                        'por_validar' => 'badge-por_validar',
+                                        'cerrado' => 'badge-cerrado',
+                                        'devuelto' => 'badge-devuelto',
+                                        'rechazado' => 'badge-rechazado'
                                     ];
                                     $class = $estado_class[$orden['estado_proceso']] ?? 'badge-secondary';
+                                    $estadoInfo = $estados[$orden['estado_proceso']] ?? ['titulo' => $orden['estado_proceso'], 'descripcion' => ''];
                                     ?>
-                                    <span class="badge <?php echo $class; ?>">
-                                        <?php echo $estados[$orden['estado_proceso']] ?? $orden['estado_proceso']; ?>
+                                    <span class="badge <?php echo $class; ?>" title="<?php echo htmlspecialchars($estadoInfo['descripcion']); ?>">
+                                        <?php echo htmlspecialchars($estadoInfo['titulo']); ?>
                                     </span>
                                 </td>
                                 <td>
@@ -234,6 +240,13 @@ require_once __DIR__ . '/../../models/Usuario.php';
                                         <?php echo htmlspecialchars($orden['nombre_asignado']); ?>
                                     <?php else: ?>
                                         <span class="text-muted">Sin asignar</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if (!empty($orden['tiempo_estimado_horas'])): ?>
+                                        <?php echo number_format($orden['tiempo_estimado_horas'], 2); ?>
+                                    <?php else: ?>
+                                        <span class="text-muted">—</span>
                                     <?php endif; ?>
                                 </td>
                                 <td>
@@ -370,6 +383,16 @@ require_once __DIR__ . '/../../models/Usuario.php';
 .pagination-link.active { background: var(--primary-color, #007bff); color: #fff; border-color: var(--primary-color, #007bff); font-weight: 600; }
 .pagination-link.disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
 .pagination-ellipsis { padding: 8px 4px; color: #6c757d; }
+
+/* Nuevos estados de orden */
+.badge-solicitado { background-color: #17a2b8; color: white; }
+.badge-planificado { background-color: #6f42c1; color: white; }
+.badge-en_ejecucion { background-color: #fd7e14; color: white; }
+.badge-en_espera { background-color: #ffc107; color: #333; }
+.badge-por_validar { background-color: #20c997; color: white; }
+.badge-cerrado { background-color: #28a745; color: white; }
+.badge-devuelto { background-color: #e83e8c; color: white; }
+.badge-rechazado { background-color: #dc3545; color: white; }
 </style>
 
 <?php require_once __DIR__ . '/../layout/footer.php'; ?>

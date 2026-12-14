@@ -120,16 +120,24 @@ require_once __DIR__ . '/../../models/Usuario.php';
                         <label>Estado del Proceso:</label>
                         <?php
                         $estado_class = [
-                            'recibido' => 'badge-recibido',
-                            'en_proceso' => 'badge-en_proceso',
-                            'rechazado' => 'badge-rechazado',
-                            'finalizado' => 'badge-finalizado'
+                            'solicitado' => 'badge-solicitado',
+                            'planificado' => 'badge-planificado',
+                            'en_ejecucion' => 'badge-en_ejecucion',
+                            'en_espera' => 'badge-en_espera',
+                            'por_validar' => 'badge-por_validar',
+                            'cerrado' => 'badge-cerrado',
+                            'devuelto' => 'badge-devuelto',
+                            'rechazado' => 'badge-rechazado'
                         ];
                         $class = $estado_class[$orden['estado_proceso']] ?? 'badge-secondary';
+                        $estadoInfo = $estados[$orden['estado_proceso']] ?? ['titulo' => $orden['estado_proceso'], 'descripcion' => ''];
                         ?>
-                        <span class="badge <?php echo $class; ?>">
-                            <?php echo $estados[$orden['estado_proceso']] ?? $orden['estado_proceso']; ?>
+                        <span class="badge <?php echo $class; ?>" title="<?php echo htmlspecialchars($estadoInfo['descripcion']); ?>">
+                            <?php echo htmlspecialchars($estadoInfo['titulo']); ?>
                         </span>
+                        <?php if (!empty($estadoInfo['descripcion'])): ?>
+                            <br><small class="text-muted"><?php echo htmlspecialchars($estadoInfo['descripcion']); ?></small>
+                        <?php endif; ?>
                     </div>
 
                     <div class="detail-item">
@@ -145,11 +153,11 @@ require_once __DIR__ . '/../../models/Usuario.php';
                             $hoy = new DateTime();
                             $dias_restantes = $hoy->diff($fecha_limite)->days;
                             
-                            if ($fecha_limite < $hoy && $orden['estado_proceso'] !== 'finalizado') {
+                            if ($fecha_limite < $hoy && $orden['estado_proceso'] !== 'cerrado') {
                                 echo '<span class="text-danger"><i class="fas fa-exclamation-triangle"></i> ';
                                 echo $fecha_limite->format('d/m/Y');
                                 echo ' (Vencida)</span>';
-                            } elseif ($dias_restantes <= 3 && $orden['estado_proceso'] !== 'finalizado') {
+                            } elseif ($dias_restantes <= 3 && $orden['estado_proceso'] !== 'cerrado') {
                                 echo '<span class="text-warning"><i class="fas fa-clock"></i> ';
                                 echo $fecha_limite->format('d/m/Y');
                                 echo ' (' . $dias_restantes . ' días restantes)</span>';
@@ -161,9 +169,81 @@ require_once __DIR__ . '/../../models/Usuario.php';
                             <span class="text-muted">Sin fecha límite</span>
                         <?php endif; ?>
                     </div>
+
+                    <div class="detail-item">
+                        <label>Tiempo Estimado (horas):</label>
+                        <?php if (!empty($orden['tiempo_estimado_horas'])): ?>
+                            <strong><?php echo number_format($orden['tiempo_estimado_horas'], 2); ?> horas</strong>
+                        <?php else: ?>
+                            <span class="text-muted">No definido</span>
+                        <?php endif; ?>
+                    </div>
                 </div>
 
                 <hr>
+
+                <!-- Trazabilidad de Estados y Tiempos -->
+                <?php
+                $tiemposEstado = $this->orden->obtenerTiemposEstado($orden['id_orden']);
+                $historialEstados = $this->orden->obtenerHistorialEstados($orden['id_orden']);
+                ?>
+                <?php if (!empty($tiemposEstado) || !empty($historialEstados)): ?>
+                <div class="card">
+                    <div class="card-header">
+                        <h3><i class="fas fa-clock"></i> Trazabilidad de Estados y Tiempos</h3>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted small">Tiempos automáticos calculados respetando días hábiles (lunes a viernes).</p>
+                        <div class table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Desde Estado</th>
+                                        <th>Hasta Estado</th>
+                                        <th>Fecha Inicio</th>
+                                        <th>Fecha Fin</th>
+                                        <th>Horas Transcurridas</th>
+                                        <th>Días Hábiles</th>
+                                        <th>Usuario</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($tiemposEstado as $tiempo): ?>
+                                    <tr>
+                                        <td>
+                                            <?php 
+                                            $infoDesde = $estados[$tiempo['estado_desde']] ?? ['titulo' => $tiempo['estado_desde']];
+                                            echo htmlspecialchars($infoDesde['titulo']); 
+                                            ?>
+                                        </td>
+                                        <td>
+                                            <?php 
+                                            $infoHasta = $estados[$tiempo['estado_hasta']] ?? ['titulo' => $tiempo['estado_hasta']];
+                                            echo htmlspecialchars($infoHasta['titulo']); 
+                                            ?>
+                                        </td>
+                                        <td><?php echo date('d/m/Y H:i', strtotime($tiempo['fecha_inicio'])); ?></td>
+                                        <td><?php echo date('d/m/Y H:i', strtotime($tiempo['fecha_fin'])); ?></td>
+                                        <td><strong><?php echo number_format($tiempo['horas'], 2); ?> h</strong></td>
+                                        <td><?php echo $tiempo['dias_habiles']; ?> días</td>
+                                        <td><?php echo htmlspecialchars($tiempo['usuario'] ?? '—'); ?></td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                        <?php if (!empty($historialEstados)): ?>
+                        <div class="mt-3">
+                            <small class="text-muted">
+                                <strong>Último cambio:</strong> 
+                                <?php echo date('d/m/Y H:i', strtotime(end($historialEstados)['fecha_cambio'])); ?> - 
+                                <?php echo htmlspecialchars(end($historialEstados)['estado_nuevo']); ?>
+                            </small>
+                        </div>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
 
                 <div class="form-group">
                     <label><strong>Descripción Corta:</strong></label>
@@ -549,14 +629,18 @@ require_once __DIR__ . '/../../models/Usuario.php';
                     <div class="form-group">
                         <label>Nuevo Estado <span class="text-danger">*</span></label>
                         <select name="nuevo_estado" id="selectNuevoEstado" class="form-control" required>
-                            <?php foreach ($estados as $key => $nombre): ?>
+                            <?php foreach ($estados as $key => $info): ?>
                                 <?php if ($key !== $orden['estado_proceso']): ?>
-                                <option value="<?php echo $key; ?>">
-                                    <?php echo $nombre; ?>
+                                <option value="<?php echo $key; ?>" title="<?php echo htmlspecialchars($info['descripcion']); ?>">
+                                    <?php echo htmlspecialchars($info['titulo']); ?>
                                 </option>
                                 <?php endif; ?>
                             <?php endforeach; ?>
                         </select>
+                        <small class="text-muted" id="estadoDescripcion"><?php 
+                            $firstEstado = reset($estados);
+                            echo htmlspecialchars($firstEstado['descripcion'] ?? ''); 
+                        ?></small>
                     </div>
                     
                     <div class="form-group">
@@ -751,6 +835,46 @@ require_once __DIR__ . '/../../models/Usuario.php';
 
 .estado-finalizado {
     background-color: #28a745;
+    color: white;
+}
+
+.estado-solicitado {
+    background-color: #17a2b8;
+    color: white;
+}
+
+.estado-planificado {
+    background-color: #6f42c1;
+    color: white;
+}
+
+.estado-en_ejecucion {
+    background-color: #fd7e14;
+    color: white;
+}
+
+.estado-en_espera {
+    background-color: #ffc107;
+    color: #333;
+}
+
+.estado-por_validar {
+    background-color: #20c997;
+    color: white;
+}
+
+.estado-cerrado {
+    background-color: #28a745;
+    color: white;
+}
+
+.estado-devuelto {
+    background-color: #e83e8c;
+    color: white;
+}
+
+.estado-rechazado {
+    background-color: #dc3545;
     color: white;
 }
 
@@ -1142,6 +1266,15 @@ document.addEventListener('DOMContentLoaded', function() {
     if (selectEstado) {
         selectEstado.addEventListener('change', actualizarEvidenciaFinalizacion);
         actualizarEvidenciaFinalizacion();
+        
+        // Actualizar descripción del estado al cambiar selección
+        const estadoDesc = document.getElementById('estadoDescripcion');
+        if (estadoDesc) {
+            selectEstado.addEventListener('change', function() {
+                const selectedOption = this.options[this.selectedIndex];
+                estadoDesc.textContent = selectedOption.title || '';
+            });
+        }
     }
 
     if (evidenciaInput && evidenciaPreview && evidenciaPreviewImg) {
