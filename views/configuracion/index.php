@@ -59,22 +59,7 @@ require_once __DIR__ . '/../layout/header.php';
         </div>
     </div>
 
-    <!-- Estados de Órdenes -->
-    <div class="card">
-        <div class="card-header">
-            <h3><i class="fas fa-clipboard-list"></i> Estados de Órdenes</h3>
-        </div>
-        <div class="card-body">
-            <ul class="config-list">
-                <?php foreach ($configuraciones['estados_ordenes'] as $key => $nombre): ?>
-                    <li>
-                        <span><?php echo htmlspecialchars($nombre); ?></span>
-                        <code><?php echo htmlspecialchars($key); ?></code>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-        </div>
-    </div>
+    
 
     <!-- Estados de Solicitudes -->
     <div class="card">
@@ -138,6 +123,24 @@ require_once __DIR__ . '/../layout/header.php';
                     <li>
                         <span><?php echo htmlspecialchars($nombre); ?></span>
                         <code><?php echo htmlspecialchars($key); ?></code>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Estados de Órdenes -->
+    <div class="card">
+        <div class="card-header">
+            <h3><i class="fas fa-clipboard-list"></i> Estados de Órdenes</h3>
+        </div>
+        <div class="card-body">
+            <ul class="config-list">
+                <?php foreach ($configuraciones['estados_ordenes'] as $key => $info): ?>
+                    <li>
+                        <span class="badge badge-<?php echo $key; ?>"><?php echo htmlspecialchars($info['titulo']); ?></span>
+                        <code><?php echo htmlspecialchars($key); ?></code>
+                        <small class="text-muted"><?php echo htmlspecialchars($info['descripcion']); ?></small>
                     </li>
                 <?php endforeach; ?>
             </ul>

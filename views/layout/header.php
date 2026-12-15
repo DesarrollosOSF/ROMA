@@ -215,7 +215,6 @@
                     <li class="navbar-user">
                         <a href="#" class="user-menu-toggle">
                             <i class="fas fa-user-circle"></i> 
-                            <?php echo htmlspecialchars($_SESSION['usuario_nombre'] ?? 'Usuario'); ?>
                             <span class="user-role-badge"><?php echo USER_ROLES[$_SESSION['usuario_rol']] ?? $_SESSION['usuario_rol']; ?></span>
                             <i class="fas fa-chevron-down"></i>
                         </a>
@@ -249,4 +248,4 @@
                     <button class="alert-close" onclick="this.parentElement.remove()">&times;</button>
                 </div>
             <?php endif; ?>
-
+            

@@ -478,7 +478,7 @@ $hayDatosMantenimientos = !empty($estadisticasMantenimientos['total']);
                                 <td>
                                     <?php if (!empty($registro['estado_orden'])): ?>
                                         <span class="badge badge-<?php echo $registro['estado_orden']; ?>">
-                                            <?php echo ORDER_STATES[$registro['estado_orden']] ?? $registro['estado_orden']; ?>
+                                            <?php echo (ORDER_STATES[$registro['estado_orden']]['titulo'] ?? $registro['estado_orden']); ?>
                                         </span>
                                     <?php else: ?>
                                         <span class="badge badge-success">Finalizado</span>

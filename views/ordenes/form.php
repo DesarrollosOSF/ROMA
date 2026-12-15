@@ -161,7 +161,7 @@ if (empty($solicitante_email)) {
                 <div class="form-group">
                     <label for="solicitante_nombre">Solicitante <span class="text-danger">*</span></label>
                     <input type="text" id="solicitante_nombre" class="form-control" 
-                           value="<?php echo htmlspecialchars(trim($solicitante_nombre . ' ' . ($solicitante_email ? '(' . $solicitante_email . ')' : ''))); ?>"
+                           value="<?php echo htmlspecialchars(trim($solicitante_nombre . ' ' . ($solicitante_email ? '(' . $solicitante_email . ')' : ''))); ?>" 
                            readonly>
                     <input type="hidden" name="id_solicitante" value="<?php echo htmlspecialchars($solicitante_id ?? ''); ?>">
                 </div>
@@ -198,13 +198,15 @@ if (empty($solicitante_email)) {
                                 }
                                 ?>
                                 <option value="<?php echo $key; ?>" <?php echo $selected; ?>>
-                                    <?php echo $nombre; ?>
+                                    <?php echo htmlspecialchars($nombre); ?>
                                 </option>
                             <?php endforeach; ?>
                         <?php else: ?>
                             <option value="correctivo" selected>Correctivo</option>
                             <option value="preventivo">Preventivo</option>
                             <option value="instalacion">Instalación</option>
+                            <option value="predictivo">Predictivo</option>
+                            <option value="rutinario">Rutinario</option>
                             <option value="documentos_tramites">Documentos y Trámites</option>
                         <?php endif; ?>
                     </select>
@@ -224,7 +226,7 @@ if (empty($solicitante_email)) {
                                 }
                                 ?>
                                 <option value="<?php echo $key; ?>" <?php echo $selected; ?>>
-                                    <?php echo $nombre; ?>
+                                    <?php echo htmlspecialchars($nombre); ?>
                                 </option>
                             <?php endforeach; ?>
                         <?php else: ?>
@@ -241,22 +243,27 @@ if (empty($solicitante_email)) {
                     <?php if ($is_editing): ?>
                         <select id="estado_proceso" name="estado_proceso" required class="form-control">
                             <?php if (!empty($estados)): ?>
-                                <?php foreach ($estados as $key => $nombre): ?>
+                                <?php foreach ($estados as $key => $info): ?>
                                     <?php
                                     $selected = '';
                                     if (isset($orden['estado_proceso']) && $orden['estado_proceso'] === $key) {
                                         $selected = 'selected';
                                     }
                                     ?>
-                                    <option value="<?php echo $key; ?>" <?php echo $selected; ?>>
-                                        <?php echo $nombre; ?>
+                                    <option value="<?php echo $key; ?>" title="<?php echo htmlspecialchars($info['descripcion']); ?>" <?php echo $selected; ?>>
+                                        <?php echo htmlspecialchars($info['titulo']); ?>
                                     </option>
                                 <?php endforeach; ?>
                             <?php endif; ?>
                         </select>
+                        <small class="text-muted" id="estadoDescripcion"><?php 
+                            $estadoActual = $orden['estado_proceso'] ?? 'solicitado';
+                            $infoEstado = $estados[$estadoActual] ?? ['titulo' => '', 'descripcion' => ''];
+                            echo htmlspecialchars($infoEstado['descripcion']); 
+                        ?></small>
                     <?php else: ?>
-                        <input type="text" id="estado_proceso" class="form-control" value="Recibido" readonly>
-                        <input type="hidden" name="estado_proceso" value="recibido">
+                        <input type="text" id="estado_proceso" class="form-control" value="Solicitado" readonly>
+                        <input type="hidden" name="estado_proceso" value="solicitado">
                     <?php endif; ?>
                 </div>
 
@@ -274,6 +281,17 @@ if (empty($solicitante_email)) {
                     <input type="date" id="fecha_limite_ejecucion" name="fecha_limite_ejecucion" 
                            value="<?php echo htmlspecialchars($fecha_limite_default); ?>" 
                            class="form-control">
+                    <small class="form-text text-muted">La fecha límite se usa para calcular automáticamente el tiempo estimado en horas.</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="tiempo_estimado_horas">Tiempo Estimado (horas) <span class="text-danger">*</span></label>
+                    <input type="number" id="tiempo_estimado_horas" name="tiempo_estimado_horas" 
+                           step="0.5" min="0" 
+                           value="<?php echo isset($orden['tiempo_estimado_horas']) && $orden['tiempo_estimado_horas'] !== '' ? htmlspecialchars($orden['tiempo_estimado_horas']) : ''; ?>" 
+                           class="form-control" 
+                           placeholder="Ej: 8.0 o 4.5">
+                    <small class="form-text text-muted">Tiempo proyectado en horas enteras o medias horas (ej: 1.0, 1.5, 2.0, 8.5).</small>
                 </div>
             </div>
 
@@ -630,4 +648,3 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 <?php require_once __DIR__ . '/../layout/footer.php'; ?>
-

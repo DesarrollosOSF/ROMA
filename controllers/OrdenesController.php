@@ -296,15 +296,16 @@ class OrdenesController {
         $this->orden->nivel_criticidad = $nivel_criticidad;
         $this->orden->descripcion_corta = $descripcion_corta;
         $this->orden->descripcion_detallada = $_POST['descripcion_detallada'] ?? '';
-        $this->orden->estado_proceso = 'recibido';
+        $this->orden->estado_proceso = 'solicitado';
         $this->orden->fecha_limite_ejecucion = $_POST['fecha_limite_ejecucion'] ?? null;
+        $this->orden->tiempo_estimado_horas = !empty($_POST['tiempo_estimado_horas']) ? (float)$_POST['tiempo_estimado_horas'] : null;
         $this->orden->usuario_creacion = $id_solicitante;
 
         if ($this->orden->crear()) {
             $id_orden = $this->orden->id_orden;
             $id_usuario = $_SESSION['usuario_id'] ?? 1;
             
-            // Registrar en historial
+            // Registrar en historial general
             $this->orden->registrarHistorial(
                 $id_orden,
                 $id_usuario,
@@ -314,6 +315,15 @@ class OrdenesController {
                 null,
                 null,
                 'Orden de trabajo creada'
+            );
+            
+            // Registrar en historial de estados (estado inicial: solicitado)
+            $this->orden->registrarCambioEstado(
+                $id_orden,
+                null,
+                'solicitado',
+                $id_usuario,
+                'Orden creada - estado inicial: Solicitado'
             );
             
             // Procesar adjuntos si existen
@@ -435,6 +445,8 @@ class OrdenesController {
         $activo = $this->activo->obtenerPorId($orden['id_activo']);
         $operarios = $this->usuario->obtenerOperarios();
         $historial = $this->orden->obtenerHistorial($id);
+        $tiemposEstado = $this->orden->obtenerTiemposEstado($id);
+        $historialEstados = $this->orden->obtenerHistorialEstados($id);
         
         $tipos_mantenimiento = MAINTENANCE_TYPES;
         $estados = ORDER_STATES;
@@ -562,6 +574,7 @@ class OrdenesController {
         $this->orden->descripcion_detallada = $_POST['descripcion_detallada'] ?? '';
         $this->orden->estado_proceso = $estado_proceso;
         $this->orden->fecha_limite_ejecucion = $_POST['fecha_limite_ejecucion'] ?? null;
+        $this->orden->tiempo_estimado_horas = !empty($_POST['tiempo_estimado_horas']) ? (float)$_POST['tiempo_estimado_horas'] : null;
 
         if ($this->orden->actualizar()) {
             // Registrar cambios en historial
@@ -577,6 +590,15 @@ class OrdenesController {
             
             if ($orden_actual['estado_proceso'] != $this->orden->estado_proceso) {
                 $this->orden->registrarHistorial($id, $id_usuario, 'estado', 'estado_proceso', $orden_actual['estado_proceso'], 'estado_proceso', $this->orden->estado_proceso, 'Estado actualizado');
+                
+                // Registrar en historial de estados para trazabilidad de tiempos
+                $this->orden->registrarCambioEstado(
+                    $id,
+                    $orden_actual['estado_proceso'],
+                    $this->orden->estado_proceso,
+                    $id_usuario,
+                    'Cambio de estado: ' . $orden_actual['estado_proceso'] . ' → ' . $this->orden->estado_proceso
+                );
             }
             
             if ($orden_actual['nivel_criticidad'] != $this->orden->nivel_criticidad) {
@@ -701,7 +723,7 @@ class OrdenesController {
             exit;
         }
 
-        $requiereEvidencia = ($nuevo_estado === 'finalizado');
+        $requiereEvidencia = ($nuevo_estado === 'cerrado');
         $rutaEvidencia = null;
         $nombreEvidencia = null;
         $tipoEvidencia = null;
