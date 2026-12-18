@@ -234,7 +234,7 @@ try {
                 $ordenModel->nivel_criticidad = $input['nivel_criticidad'] ?? 'normal';
                 $ordenModel->descripcion_corta = $input['descripcion_corta'] ?? '';
                 $ordenModel->descripcion_detallada = $input['descripcion_detallada'] ?? '';
-                $ordenModel->estado_proceso = 'recibido';
+                $ordenModel->estado_proceso = 'solicitado';
                 $ordenModel->fecha_limite_ejecucion = $input['fecha_limite_ejecucion'] ?? null;
                 $ordenModel->usuario_creacion = $usuarioId;
 
@@ -284,7 +284,7 @@ try {
                     ApiResponse::validationError(['comentario' => 'El comentario debe tener al menos 5 caracteres.']);
                 }
 
-                $requiereEvidencia = ($nuevoEstado === 'finalizado');
+                $requiereEvidencia = ($nuevoEstado === 'cerrado');
                 $evidencia = procesarEvidenciaOrden(
                     $_FILES['evidencia'] ?? null,
                     $input['evidencia_base64'] ?? null,

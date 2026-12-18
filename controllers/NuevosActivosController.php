@@ -153,6 +153,18 @@ class NuevosActivosController {
         $esAdminGeneral = Usuario::esAdminGeneral($_SESSION['usuario_rol'] ?? '');
         $filtrosListado = $filtros;
         $direccionFiltro = trim($_GET['direccion'] ?? '');
+        $indicadoresDireccion = null;
+        $informeDesde = trim($_GET['desde'] ?? '');
+        $informeHasta = trim($_GET['hasta'] ?? '');
+        $informeMes = (int)($_GET['mes'] ?? 0);
+        $informeAnio = (int)($_GET['anio'] ?? 0);
+        if ($direccionFiltro !== '') {
+            if ($informeDesde === '' && $informeHasta === '' && $informeMes <= 0 && $informeAnio <= 0) {
+                $informeMes = (int)date('n');
+                $informeAnio = (int)date('Y');
+            }
+            $indicadoresDireccion = $this->modelo->obtenerIndicadoresDireccion($direccionFiltro, $informeMes ?: null, $informeAnio ?: null, $informeDesde ?: null, $informeHasta ?: null);
+        }
         require_once __DIR__ . '/../views/nuevos_activos/listado.php';
     }
 
@@ -239,6 +251,25 @@ class NuevosActivosController {
         $this->modelo->codigo_grupo_activo_fijo = trim($_POST['codigo_grupo_activo_fijo'] ?? '');
         $this->modelo->descripcion = trim($_POST['descripcion'] ?? '');
         $this->modelo->valor = $valor === '' ? null : $valor;
+        // Campos de depreciación y vida útil
+        $this->modelo->fecha_adquisicion = $this->normalizarFecha(trim($_POST['fecha_adquisicion'] ?? ''));
+        $this->modelo->vida_util_anos = !empty($_POST['vida_util_anos']) ? (int)$_POST['vida_util_anos'] : null;
+        $this->modelo->valor_residual = str_replace(',', '.', trim($_POST['valor_residual'] ?? ''));
+        if ($this->modelo->valor_residual !== '' && !is_numeric($this->modelo->valor_residual)) {
+            $_SESSION['mensaje'] = 'El valor residual debe ser numérico.';
+            $_SESSION['tipo_mensaje'] = 'error';
+            header('Location: index.php?action=nuevos_activos&subaction=crear&categoria=' . $idCat);
+            exit;
+        }
+        $this->modelo->metodo_depreciacion = $_POST['metodo_depreciacion'] ?? 'lineal';
+        $this->modelo->depreciacion_acumulada = str_replace(',', '.', trim($_POST['depreciacion_acumulada'] ?? '0'));
+        $this->modelo->valor_libro = str_replace(',', '.', trim($_POST['valor_libro'] ?? ''));
+        if ($this->modelo->valor_libro !== '' && !is_numeric($this->modelo->valor_libro)) {
+            $_SESSION['mensaje'] = 'El valor libro debe ser numérico.';
+            $_SESSION['tipo_mensaje'] = 'error';
+            header('Location: index.php?action=nuevos_activos&subaction=crear&categoria=' . $idCat);
+            exit;
+        }
         $this->modelo->nombre = mb_strtoupper($nombre, 'UTF-8');
         $this->modelo->sede = trim($_POST['sede'] ?? '');
         $this->modelo->estado = $estado;
@@ -246,6 +277,10 @@ class NuevosActivosController {
         $this->modelo->origen_auditoria = 'web';
         try {
             $this->modelo->crear();
+            // Generar tabla de depreciación si tiene fecha de adquisición y vida útil
+            if ($this->modelo->fecha_adquisicion && $this->modelo->vida_util_anos) {
+                $this->modelo->generarTablaDepreciacion($this->modelo->id_nuevo_activo);
+            }
             $resAdj = $this->procesarAdjuntos($this->modelo->id_nuevo_activo);
             $_SESSION['mensaje'] = 'Activo creado correctamente' . ($autoCodigo ? ' con código generado automáticamente: ' . $this->modelo->codigo : '') . ($resAdj['subidos'] > 0 ? " ({$resAdj['subidos']} adjunto(s) cargados)" : '');
             if (!empty($resAdj['errores'])) {
@@ -273,6 +308,7 @@ class NuevosActivosController {
         $etiquetas = NuevoActivo::camposAuditables();
         $estados = NuevoActivo::estados();
         $listaAlmacenes = $this->listaAlmacenes();
+        $historialDepreciacion = $this->modelo->obtenerHistorialDepreciacion((int)$id);
         require_once __DIR__ . '/../views/nuevos_activos/detalle.php';
     }
 
@@ -355,6 +391,25 @@ class NuevosActivosController {
         $this->modelo->codigo_grupo_activo_fijo = trim($_POST['codigo_grupo_activo_fijo'] ?? '');
         $this->modelo->descripcion = trim($_POST['descripcion'] ?? '');
         $this->modelo->valor = $valor === '' ? null : $valor;
+        // Campos de depreciación y vida útil
+        $this->modelo->fecha_adquisicion = $this->normalizarFecha(trim($_POST['fecha_adquisicion'] ?? ''));
+        $this->modelo->vida_util_anos = !empty($_POST['vida_util_anos']) ? (int)$_POST['vida_util_anos'] : null;
+        $this->modelo->valor_residual = str_replace(',', '.', trim($_POST['valor_residual'] ?? ''));
+        if ($this->modelo->valor_residual !== '' && !is_numeric($this->modelo->valor_residual)) {
+            $_SESSION['mensaje'] = 'El valor residual debe ser numérico.';
+            $_SESSION['tipo_mensaje'] = 'error';
+            header("Location: index.php?action=nuevos_activos&subaction=editar&id=$id");
+            exit;
+        }
+        $this->modelo->metodo_depreciacion = $_POST['metodo_depreciacion'] ?? 'lineal';
+        $this->modelo->depreciacion_acumulada = str_replace(',', '.', trim($_POST['depreciacion_acumulada'] ?? '0'));
+        $this->modelo->valor_libro = str_replace(',', '.', trim($_POST['valor_libro'] ?? ''));
+        if ($this->modelo->valor_libro !== '' && !is_numeric($this->modelo->valor_libro)) {
+            $_SESSION['mensaje'] = 'El valor libro debe ser numérico.';
+            $_SESSION['tipo_mensaje'] = 'error';
+            header("Location: index.php?action=nuevos_activos&subaction=editar&id=$id");
+            exit;
+        }
         $this->modelo->nombre = mb_strtoupper($nombre, 'UTF-8');
         $this->modelo->sede = trim($_POST['sede'] ?? '');
         $this->modelo->estado = $estado;
@@ -373,6 +428,11 @@ class NuevosActivosController {
         }
         try {
             $this->modelo->actualizar();
+            // Regenerar tabla de depreciación si cambió fecha de adquisición o vida útil
+            if ($this->modelo->fecha_adquisicion && $this->modelo->vida_util_anos) {
+                $this->modelo->generarTablaDepreciacion((int)$id);
+            }
+            $resAdj = $this->procesarAdjuntos((int)$id);
             $resAdj = $this->procesarAdjuntos((int)$id);
             $_SESSION['mensaje'] = 'Activo actualizado correctamente' . ($resAdj['subidos'] > 0 ? " ({$resAdj['subidos']} adjunto(s) cargados)" : '');
             if (!empty($resAdj['errores'])) {
@@ -388,21 +448,11 @@ class NuevosActivosController {
     }
 
     public function eliminar($id) {
-        $this->exigirGestion();
-        $prev = $this->modelo->obtenerPorId($id);
-        if (!$prev) {
-            $_SESSION['mensaje'] = 'Activo no encontrado';
-            $_SESSION['tipo_mensaje'] = 'error';
-            header('Location: index.php?action=nuevos_activos');
-            exit;
-        }
-        $this->modelo->id_nuevo_activo = (int)$id;
-        $this->modelo->usuario_creacion = $_SESSION['usuario_id'] ?? null;
-        $this->modelo->origen_auditoria = 'web';
-        $this->modelo->eliminar();
-        $_SESSION['mensaje'] = 'Activo eliminado correctamente';
-        $_SESSION['tipo_mensaje'] = 'success';
-        header('Location: index.php?action=nuevos_activos&subaction=categoria&id=' . (int)$prev['id_categoria']);
+        // No se permite eliminar activos: solo se puede dar de baja o mover a almacén
+        $_SESSION['mensaje'] = 'No está permitido eliminar activos. Use el estado "En baja" o envíelo al almacén.';
+        $_SESSION['tipo_mensaje'] = 'warning';
+        header('Location: index.php?action=nuevos_activos&subaction=ver&id=' . (int)$id);
+        exit;
     }
 
     /** Subir imágenes/archivos desde la ficha del activo */
@@ -1276,5 +1326,233 @@ class NuevosActivosController {
         $etiquetas = NuevoActivo::camposAuditables();
         $usuariosLista = $uModel->listar();
         require_once __DIR__ . '/../views/nuevos_activos/auditoria.php';
+    }
+
+    /** Exporta la auditoría de un activo a Excel/PDF */
+    public function exportarAuditoria($id = 0) {
+        $this->exigirVer();
+        $idActivo = (int)$id;
+        $activo = $idActivo > 0 ? $this->modelo->obtenerPorId($idActivo) : null;
+        if (!$activo) {
+            $_SESSION['mensaje'] = 'Activo no encontrado';
+            $_SESSION['tipo_mensaje'] = 'error';
+            header('Location: index.php?action=nuevos_activos');
+            exit;
+        }
+        $formato = strtolower(trim($_GET['formato'] ?? 'xls'));
+        $registros = $this->modelo->obtenerAuditoriaPorActivo($idActivo);
+        $etiquetas = NuevoActivo::camposAuditables();
+        $columnas = ['Fecha/Hora', 'Usuario', 'Tipo', 'Campo', 'Valor Anterior', 'Valor Nuevo', 'IP', 'Origen'];
+        $filas = [];
+        foreach ($registros as $r) {
+            $filas[] = [
+                !empty($r['fecha_modificacion']) ? date('d/m/Y H:i', strtotime($r['fecha_modificacion'])) : '',
+                $r['usuario_nombre'] ?? 'Sistema',
+                $r['tipo_operacion'] ?? '',
+                $etiquetas[$r['campo_modificado']] ?? ($r['campo_modificado'] ?? ''),
+                (string)($r['valor_anterior'] ?? ''),
+                (string)($r['valor_nuevo'] ?? ''),
+                $r['ip_origen'] ?? '',
+                $r['origen'] ?? 'web',
+            ];
+        }
+        $nombre = ($activo['codigo'] ?? ('activo_' . $idActivo));
+        $nombreBase = 'auditoria_' . preg_replace('/[^A-Za-z0-9_-]+/', '_', $nombre) . '_' . date('Ymd_His');
+        $subtitulo = 'Activo: ' . ($activo['nombre'] ?? '') . ' | Código: ' . ($activo['codigo'] ?? 'N/A') . ' | Registros: ' . count($filas);
+        if ($formato === 'pdf') {
+            $this->enviarPdfHtml('Auditoría del Activo', $subtitulo, $columnas, $filas, ['Activo' => ($activo['nombre'] ?? ''), 'Código' => ($activo['codigo'] ?? 'N/A'), 'Movimientos' => count($filas)]);
+        }
+        $this->enviarExcelTabla($nombreBase . '.xls', 'Auditoría del Activo', $subtitulo, $columnas, $filas);
+    }
+
+    /** Exporta el listado general de auditoría con filtros aplicados */
+    public function auditoriaExportar($formato = 'csv') {
+        $formato = strtolower(trim($formato));
+        if ($formato === 'excel' || $formato === 'xlsx' || $formato === 'csv') $formato = 'xls';
+        $rol = $_SESSION['usuario_rol'] ?? '';
+        if (!Usuario::esAdminGeneral($rol)) {
+            $_SESSION['mensaje'] = 'La auditoría es solo para administradores.';
+            $_SESSION['tipo_mensaje'] = 'error';
+            header('Location: index.php?action=nuevos_activos&subaction=auditoria');
+            exit;
+        }
+        $filtros = [
+            'tipo_operacion' => strtoupper(trim($_GET['tipo'] ?? '')),
+            'id_usuario' => (int)($_GET['usuario'] ?? 0) ?: '',
+            'busqueda' => trim($_GET['busqueda'] ?? ''),
+            'fecha_desde' => trim($_GET['desde'] ?? ''),
+            'fecha_hasta' => trim($_GET['hasta'] ?? ''),
+        ];
+        if (!in_array($filtros['tipo_operacion'], ['INSERT', 'UPDATE', 'DELETE'], true)) $filtros['tipo_operacion'] = '';
+        $registros = $this->modelo->obtenerAuditoria($filtros + ['limit' => 10000]);
+        $etiquetas = NuevoActivo::camposAuditables();
+        $columnas = ['Fecha/Hora', 'Usuario', 'Email', 'Activo', 'Código', 'Categoría', 'Operación', 'Campo', 'Valor Anterior', 'Valor Nuevo', 'Origen'];
+        $filas = [];
+        foreach ($registros as $r) {
+            $filas[] = [
+                date('d/m/Y H:i', strtotime($r['fecha_modificacion'] ?? '')),
+                $r['usuario_nombre'] ?? '',
+                $r['usuario_email'] ?? '',
+                $r['activo_nombre'] ?? '',
+                $r['activo_codigo'] ?? '',
+                $r['categoria_nombre'] ?? '',
+                $r['tipo_operacion'] === 'INSERT' ? 'Creación' : ($r['tipo_operacion'] === 'DELETE' ? 'Eliminación' : 'Edición'),
+                $etiquetas[$r['campo_modificado']] ?? ($r['campo_modificado'] ?: 'Registro'),
+                (string)($r['valor_anterior'] ?? ''),
+                (string)($r['valor_nuevo'] ?? ''),
+                $r['origen'] ?? 'web',
+            ];
+        }
+        $periodo = [];
+        if (!empty($filtros['tipo_operacion'])) $periodo[] = 'Operación: ' . $filtros['tipo_operacion'];
+        if (!empty($filtros['fecha_desde']) || !empty($filtros['fecha_hasta'])) $periodo[] = 'Rango: ' . ($filtros['fecha_desde'] ?: '...') . ' a ' . ($filtros['fecha_hasta'] ?: '...');
+        if (!empty($filtros['busqueda'])) $periodo[] = 'Búsqueda: ' . $filtros['busqueda'];
+        $subtitulo = 'Registros: ' . count($registros) . ($periodo ? ' | ' . implode(' | ', $periodo) : ' | Sin filtros');
+        $nombreBase = 'auditoria_activos_' . date('Ymd_His');
+        if ($formato === 'pdf') {
+            $this->enviarPdfHtml('Auditoría de Activos', $subtitulo, $columnas, $filas, ['Total registros' => count($registros)]);
+        }
+        $this->enviarExcelTabla($nombreBase . '.xls', 'Auditoría de Activos', $subtitulo, $columnas, $filas);
+    }
+
+    private function enviarExcelTabla($nombreArchivo, $titulo, $subtitulo, $columnas, $filas) {
+        $safe = function ($v) { return htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8'); };
+        $html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">';
+        $html .= '<head><meta charset="UTF-8"><style>
+            body{font-family:Calibri,Arial,sans-serif;font-size:11pt;}
+            h1{font-size:16pt;color:#1e3a8a;margin:0 0 4px;} .sub{color:#475569;margin:0 0 12px;}
+            table{border-collapse:collapse;width:100%;} th,td{border:1px solid #94a3b8;padding:6px 8px;vertical-align:top;}
+            th{background:#1e3a8a;color:#fff;font-weight:bold;text-align:left;} tr:nth-child(even){background:#f1f5f9;}
+            .num{text-align:right;} .total td{font-weight:bold;background:#dbeafe;}
+        </style></head><body>';
+        $html .= '<h1>' . $safe($titulo) . '</h1><div class="sub">' . $safe($subtitulo) . '</div>';
+        $html .= '<table><thead><tr>';
+        foreach ($columnas as $c) $html .= '<th>' . $safe($c) . '</th>';
+        $html .= '</tr></thead><tbody>';
+        foreach ($filas as $fila) {
+            $esTotal = !empty($fila['_total']);
+            $html .= '<tr class="' . ($esTotal ? 'total' : '') . '">';
+            foreach ($columnas as $i => $c) {
+                $val = $fila[$i] ?? '';
+                $clase = is_numeric(str_replace([',','.','$',' '], '', (string)$val)) && preg_match('/[0-9]/', (string)$val) ? ' class="num"' : '';
+                $html .= '<td' . $clase . '>' . $safe($val) . '</td>';
+            }
+            $html .= '</tr>';
+        }
+        $html .= '</tbody></table></body></html>';
+        header('Content-Type: application/vnd.ms-excel; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $nombreArchivo . '"');
+        header('Cache-Control: no-cache, must-revalidate');
+        echo "\xEF\xBB\xBF" . $html;
+        exit;
+    }
+
+    private function enviarPdfHtml($titulo, $subtitulo, $columnas, $filas, $resumen = []) {
+        $safe = function ($v) { return htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8'); };
+        header('Content-Type: text/html; charset=utf-8');
+        echo '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' . $safe($titulo) . '</title>';
+        echo '<style>
+            *{box-sizing:border-box;} body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:24px;font-size:12px;}
+            .header{border-bottom:3px solid #1e3a8a;padding-bottom:10px;margin-bottom:14px;display:flex;justify-content:space-between;gap:16px;align-items:flex-start;}
+            .brand h1{margin:0;color:#1e3a8a;font-size:22px;} .brand p{margin:4px 0 0;color:#475569;}
+            .meta{text-align:right;color:#475569;font-size:11px;}
+            .resumen{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px;} .kpi{border:1px solid #cbd5e1;border-left:4px solid #2563eb;border-radius:6px;padding:8px 10px;min-width:150px;background:#f8fafc;}
+            .kpi .l{font-size:10px;color:#64748b;text-transform:uppercase;} .kpi .v{font-size:16px;font-weight:bold;color:#0f172a;margin-top:2px;}
+            table{width:100%;border-collapse:collapse;margin-top:8px;} th,td{border:1px solid #94a3b8;padding:6px 7px;vertical-align:top;}
+            th{background:#1e3a8a;color:#fff;text-align:left;font-size:11px;} tr:nth-child(even){background:#f8fafc;} .num{text-align:right;}
+            .total td{background:#dbeafe;font-weight:bold;}
+            .toolbar{margin-bottom:14px;} .btn{background:#2563eb;color:#fff;border:none;padding:9px 14px;border-radius:6px;cursor:pointer;font-size:13px;margin-right:8px;}
+            .btn2{background:#64748b;} .note{margin-top:10px;color:#64748b;font-size:10px;}
+            @media print{.toolbar{display:none;} body{margin:10mm;} @page{size:auto;margin:10mm;}}
+        </style></head><body>';
+        echo '<div class="toolbar"><button class="btn" onclick="window.print()">Imprimir / Guardar como PDF</button><button class="btn btn2" onclick="window.close()">Cerrar</button></div>';
+        echo '<div class="header"><div class="brand"><h1>' . $safe($titulo) . '</h1><p>' . $safe($subtitulo) . '</p></div>';
+        echo '<div class="meta"><div><strong>ROMA - Sistema de Gestión</strong></div><div>Generado: ' . date('d/m/Y H:i') . '</div><div>Usuario: ' . $safe($_SESSION['usuario_nombre'] ?? '') . '</div></div></div>';
+        if (!empty($resumen)) {
+            echo '<div class="resumen">';
+            foreach ($resumen as $k => $v) echo '<div class="kpi"><div class="l">' . $safe($k) . '</div><div class="v">' . $safe($v) . '</div></div>';
+            echo '</div>';
+        }
+        echo '<table><thead><tr>'; foreach ($columnas as $c) echo '<th>' . $safe($c) . '</th>'; echo '</tr></thead><tbody>';
+        if (empty($filas)) {
+            echo '<tr><td colspan="' . count($columnas) . '" style="text-align:center;color:#64748b;padding:16px;">Sin datos para los filtros seleccionados.</td></tr>';
+        }
+        foreach ($filas as $fila) {
+            $esTotal = !empty($fila['_total']);
+            echo '<tr class="' . ($esTotal ? 'total' : '') . '">';
+            foreach ($columnas as $i => $c) {
+                $val = $fila[$i] ?? '';
+                $clase = is_numeric(str_replace([',','.','$','%',' '], '', (string)$val)) && preg_match('/[0-9]/', (string)$val) ? ' class="num"' : '';
+                echo '<td' . $clase . '>' . $safe($val) . '</td>';
+            }
+            echo '</tr>';
+        }
+        echo '</tbody></table><div class="note">Documento generado por ROMA. Para PDF use la opción "Imprimir / Guardar como PDF" del navegador.</div></body></html>';
+        exit;
+    }
+
+    /** Informe mensual por Dirección con exportación a Excel */
+    public function informeDireccion() {
+        $this->exigirVer();
+        $direccion = trim($_GET['direccion'] ?? '');
+        $mes = (int)($_GET['mes'] ?? 0);
+        $anio = (int)($_GET['anio'] ?? 0);
+        $desde = trim($_GET['desde'] ?? '');
+        $hasta = trim($_GET['hasta'] ?? '');
+        // Si no hay rango ni mes/año explícitos, usar mes/año actual por defecto
+        if ($desde === '' && $hasta === '' && $mes <= 0 && $anio <= 0) {
+            $mes = (int)date('n');
+            $anio = (int)date('Y');
+        }
+        $exportar = (isset($_GET['exportar']) && $_GET['exportar'] === '1');
+        $formato = strtolower(trim($_GET['formato'] ?? 'xls'));
+        if ($formato === 'excel' || $formato === 'xlsx') $formato = 'xls';
+        $direcciones = $this->modelo->listarDirecciones();
+        $indicadores = $this->modelo->obtenerIndicadoresDireccion($direccion ?: null, $mes ?: null, $anio ?: null, $desde ?: null, $hasta ?: null);
+        $meses = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+        $mesNombre = $meses[$mes] ?? '';
+        $estados = NuevoActivo::estados();
+        if ($exportar) {
+            $periodoTxt = ($desde || $hasta) ? (($desde ?: '...') . ' a ' . ($hasta ?: '...')) : (($mesNombre ? $mesNombre . ' ' . $anio : 'Todos los periodos'));
+            $periodoArchivo = ($desde || $hasta) ? (($desde ?: 'inicio') . '_a_' . ($hasta ?: 'hoy')) : (($mesNombre ?: 'todos') . '_' . ($anio ?: ''));
+            $baseNombre = 'informe_direccion_' . preg_replace('/[^A-Za-z0-9_-]+/', '_', ($direccion ?: 'todas')) . '_' . preg_replace('/[^A-Za-z0-9_-]+/', '_', $periodoArchivo);
+            $columnas = ['Dirección', 'Periodo', 'Estado', 'Total Activos', 'Valor Total', 'Depreciación Acumulada', 'Valor en Libros'];
+            $filas = [];
+            foreach (($indicadores['porEstado'] ?? []) as $e) {
+                $estadoNombre = $estados[$e['estado']] ?? ($e['estado'] ?? '');
+                $filas[] = [
+                    $direccion ?: 'Todas',
+                    $periodoTxt,
+                    $estadoNombre,
+                    (int)($e['total'] ?? 0),
+                    number_format((float)($e['valor_total'] ?? 0), 2, '.', ','),
+                    number_format((float)($e['dep_acumulada'] ?? 0), 2, '.', ','),
+                    number_format((float)($e['valor_libro_total'] ?? 0), 2, '.', ','),
+                ];
+            }
+            $t = $indicadores['totales'] ?? [];
+            $filas[] = [
+                '_total' => true,
+                $direccion ?: 'Todas',
+                $periodoTxt,
+                'TOTALES',
+                (int)($t['total_activos'] ?? 0),
+                number_format((float)($t['valor_total'] ?? 0), 2, '.', ','),
+                number_format((float)($t['dep_total'] ?? 0), 2, '.', ','),
+                number_format((float)($t['valor_libro_total'] ?? ($t['vl_total'] ?? 0)), 2, '.', ','),
+            ];
+            $subtitulo = 'Dirección: ' . ($direccion ?: 'Todas') . ' | Periodo: ' . $periodoTxt;
+            $resumen = [
+                'Total activos' => (int)($t['total_activos'] ?? 0),
+                'Valor total' => '$ ' . number_format((float)($t['valor_total'] ?? 0), 2, ',', '.'),
+                'Depreciación acum.' => '$ ' . number_format((float)($t['dep_total'] ?? 0), 2, ',', '.'),
+                'Valor en libros' => '$ ' . number_format((float)($t['valor_libro_total'] ?? ($t['vl_total'] ?? 0)), 2, ',', '.'),
+            ];
+            if ($formato === 'pdf') {
+                $this->enviarPdfHtml('Informe de Activos por Dirección', $subtitulo, $columnas, $filas, $resumen);
+            }
+            $this->enviarExcelTabla($baseNombre . '.xls', 'Informe de Activos por Dirección', $subtitulo, $columnas, $filas);
+        }
+        require_once __DIR__ . '/../views/nuevos_activos/informe_direccion.php';
     }
 }

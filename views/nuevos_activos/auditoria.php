@@ -45,11 +45,38 @@ $qBase = function ($over = []) {
                     <label>Búsqueda</label>
                     <input type="text" name="busqueda" value="<?php echo htmlspecialchars($_GET['busqueda'] ?? ''); ?>" placeholder="Código, nombre, usuario, campo">
                 </div>
+                <div class="form-group">
+                    <label>Desde</label>
+                    <input type="date" name="desde" value="<?php echo htmlspecialchars($_GET['desde'] ?? ''); ?>">
+                </div>
+                <div class="form-group">
+                    <label>Hasta</label>
+                    <input type="date" name="hasta" value="<?php echo htmlspecialchars($_GET['hasta'] ?? ''); ?>">
+                </div>
             </div>
             <div class="form-actions">
                 <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> Filtrar</button>
                 <a href="<?php echo BASE_URL; ?>index.php?action=nuevos_activos&subaction=auditoria" class="btn btn-secondary">Limpiar</a>
             </div>
+            <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+    <h3 style="margin: 0;">Movimientos (<?php echo number_format($total ?? 0); ?>)</h3>
+    
+    <?php if (!empty($registros)): ?>
+        <div style="display: flex; gap: 8px;">
+            <a href="<?php echo $qBase(['subaction' => 'auditoria_exportar', 'formato' => 'xls']); ?>" 
+               class="btn btn-success btn-sm" 
+               title="Exportar a Excel según filtros">
+                <i class="fas fa-file-excel"></i> Exportar Excel (.xls)
+            </a>
+            <a href="<?php echo $qBase(['subaction' => 'auditoria_exportar', 'formato' => 'pdf']); ?>" 
+               class="btn btn-danger btn-sm" 
+               target="_blank" 
+               title="Exportar a PDF según filtros">
+                <i class="fas fa-file-pdf"></i> Exportar PDF
+            </a>
+        </div>
+    <?php endif; ?>
+</div>
         </form>
     </div>
 </div>

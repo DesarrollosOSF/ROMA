@@ -127,6 +127,33 @@ $catSel = $isEdit ? ($activo['id_categoria'] ?? '') : ((int)($_GET['categoria'] 
                     <label>Valor</label>
                     <input type="number" name="valor" step="0.01" min="0" value="<?php echo htmlspecialchars($activo['valor'] ?? ''); ?>" placeholder="Ej: 1500000">
                 </div>
+                <div class="form-group">
+                    <label>Fecha de Adquisición</label>
+                    <input type="date" name="fecha_adquisicion" value="<?php echo htmlspecialchars($activo['fecha_adquisicion'] ?? ''); ?>">
+                </div>
+                <div class="form-group">
+                    <label>Vida Útil (años)</label>
+                    <input type="number" name="vida_util_anos" step="1" min="0" value="<?php echo htmlspecialchars($activo['vida_util_anos'] ?? ''); ?>" placeholder="Ej: 5">
+                </div>
+                <div class="form-group">
+                    <label>Valor Residual</label>
+                    <input type="number" name="valor_residual" step="0.01" min="0" value="<?php echo htmlspecialchars($activo['valor_residual'] ?? ''); ?>" placeholder="Ej: 100000">
+                </div>
+                <div class="form-group">
+                    <label>Método de Depreciación</label>
+                    <select name="metodo_depreciacion">
+                        <option value="lineal" <?php echo ($activo['metodo_depreciacion'] ?? '') === 'lineal' ? 'selected' : ''; ?>>Línea Recta (Lineal)</option>
+                        <option value="acelerado" <?php echo ($activo['metodo_depreciacion'] ?? '') === 'acelerado' ? 'selected' : ''; ?>>Acelerado</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Depreciación Acumulada</label>
+                    <input type="number" name="depreciacion_acumulada" step="0.01" min="0" value="<?php echo htmlspecialchars($activo['depreciacion_acumulada'] ?? ''); ?>" placeholder="Ej: 50000">
+                </div>
+                <div class="form-group">
+                    <label>Valor en Libros</label>
+                    <input type="number" name="valor_libro" step="0.01" min="0" value="<?php echo htmlspecialchars($activo['valor_libro'] ?? ''); ?>" placeholder="Ej: 1450000">
+                </div>
                 <div class="form-group form-group-full">
                     <label>Descripción</label>
                     <textarea name="descripcion" rows="3" placeholder="Descripción del activo..."><?php echo htmlspecialchars($activo['descripcion'] ?? ''); ?></textarea>

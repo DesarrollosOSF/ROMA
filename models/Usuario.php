@@ -280,7 +280,7 @@ class Usuario {
             'jefe' => [
                 'ver_activos' => false, // No puede ver lista, pero puede seleccionarlos al crear orden
                 'ver_lista_activos' => false,
-                'ver_nuevos_activos' => true,
+                'ver_nuevos_activos' => false,
                 'crear_activos' => false,
                 'editar_activos' => false,
                 'eliminar_activos' => false,
@@ -301,7 +301,7 @@ class Usuario {
             'director' => [
                 'ver_activos' => false, // No puede ver lista, pero puede seleccionarlos al crear orden
                 'ver_lista_activos' => false,
-                'ver_nuevos_activos' => true,
+                'ver_nuevos_activos' => false,
                 'crear_activos' => false,
                 'editar_activos' => false,
                 'eliminar_activos' => false,
@@ -322,7 +322,7 @@ class Usuario {
             'operario' => [
                 'ver_activos' => true, // Puede ver activos
                 'ver_lista_activos' => true,
-                'ver_nuevos_activos' => true,
+                'ver_nuevos_activos' => false,
                 'crear_activos' => false,
                 'editar_activos' => false, // No puede editar
                 'eliminar_activos' => false,

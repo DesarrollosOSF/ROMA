@@ -63,6 +63,10 @@ class OrdenTrabajo {
      * Listar órdenes con filtros
      */
     public function listar($filtros = []) {
+        // Si se filtra por estado 'rechazado' o 'devuelto', incluir también órdenes inactivas (activo=0)
+        // porque esas órdenes pueden haber sido marcadas como inactivas al ser rechazadas/devueltas
+        $incluirInactivas = (!empty($filtros['estado']) && in_array($filtros['estado'], ['rechazado', 'devuelto']));
+        
         $query = "SELECT ot.*, 
                          a.nombre_activo, a.codigo_interno, a.foto_principal,
                          u_solicitante.nombre as nombre_solicitante, u_solicitante.email as email_solicitante,
@@ -71,17 +75,20 @@ class OrdenTrabajo {
                   LEFT JOIN activos a ON ot.id_activo = a.id_activo
                   LEFT JOIN usuarios u_solicitante ON ot.id_solicitante = u_solicitante.id_usuario
                   LEFT JOIN usuarios u_asignado ON ot.id_usuario_asignado = u_asignado.id_usuario
-                  WHERE ot.activo = 1";
-        
+                  WHERE " . ($incluirInactivas ? "(ot.activo = 1 OR ot.estado_proceso = :estado_act)" : "ot.activo = 1");
+         
         $params = [];
-
+        if ($incluirInactivas) {
+            $params[':estado_act'] = $filtros['estado'];
+        }
+        
         // Filtros
         if (!empty($filtros['estado'])) {
             $query .= " AND ot.estado_proceso = :estado";
             $params[':estado'] = $filtros['estado'];
         } elseif (!empty($filtros['excluir_finalizado_por_defecto'])) {
-            // Solo en la web: por defecto no mostrar órdenes finalizadas
-            $query .= " AND ot.estado_proceso != 'finalizado'";
+            // Solo en la web: por defecto no mostrar órdenes cerradas, rechazadas o devueltas
+            $query .= " AND ot.estado_proceso NOT IN ('cerrado','rechazado','devuelto')";
         }
 
         if (!empty($filtros['tipo_mantenimiento'])) {
@@ -171,20 +178,27 @@ class OrdenTrabajo {
      * Contar órdenes con los mismos filtros que listar() (sin paginación)
      */
     public function contar($filtros = []) {
+        // Si se filtra por estado 'rechazado' o 'devuelto', incluir también órdenes inactivas (activo=0)
+        $incluirInactivas = (!empty($filtros['estado']) && in_array($filtros['estado'], ['rechazado', 'devuelto']));
+        
         $query = "SELECT COUNT(*) as total
                   FROM " . $this->table . " ot
                   LEFT JOIN activos a ON ot.id_activo = a.id_activo
                   LEFT JOIN usuarios u_solicitante ON ot.id_solicitante = u_solicitante.id_usuario
                   LEFT JOIN usuarios u_asignado ON ot.id_usuario_asignado = u_asignado.id_usuario
-                  WHERE ot.activo = 1";
+                  WHERE " . ($incluirInactivas ? "(ot.activo = 1 OR ot.estado_proceso = :estado_act)" : "ot.activo = 1");
 
         $params = [];
+        if ($incluirInactivas) {
+            $params[':estado_act'] = $filtros['estado'];
+        }
 
         if (!empty($filtros['estado'])) {
             $query .= " AND ot.estado_proceso = :estado";
             $params[':estado'] = $filtros['estado'];
         } elseif (!empty($filtros['excluir_finalizado_por_defecto'])) {
-            $query .= " AND ot.estado_proceso != 'finalizado'";
+            // Solo en la web: por defecto no mostrar órdenes cerradas, rechazadas o devueltas
+            $query .= " AND ot.estado_proceso NOT IN ('cerrado','rechazado','devuelto')";
         }
 
         if (!empty($filtros['tipo_mantenimiento'])) {
@@ -258,10 +272,10 @@ class OrdenTrabajo {
     public function obtenerInformePorCreador($fecha_desde = null, $fecha_hasta = null) {
         $query = "SELECT u.id_usuario, u.nombre, u.email,
                          COUNT(*) AS total,
-                         SUM(CASE WHEN ot.estado_proceso = 'recibido' THEN 1 ELSE 0 END) AS recibido,
-                         SUM(CASE WHEN ot.estado_proceso = 'en_proceso' THEN 1 ELSE 0 END) AS en_proceso,
+                         SUM(CASE WHEN ot.estado_proceso = 'solicitado' THEN 1 ELSE 0 END) AS recibido,
+                         SUM(CASE WHEN ot.estado_proceso = 'en_ejecucion' THEN 1 ELSE 0 END) AS en_proceso,
                          SUM(CASE WHEN ot.estado_proceso = 'rechazado' THEN 1 ELSE 0 END) AS rechazado,
-                         SUM(CASE WHEN ot.estado_proceso = 'finalizado' THEN 1 ELSE 0 END) AS finalizado
+                         SUM(CASE WHEN ot.estado_proceso = 'cerrado' THEN 1 ELSE 0 END) AS finalizado
                   FROM " . $this->table . " ot
                   INNER JOIN usuarios u ON ot.usuario_creacion = u.id_usuario
                   WHERE ot.activo = 1";
@@ -289,13 +303,13 @@ class OrdenTrabajo {
      */
     public function obtenerMetricasResumen($filtros = []) {
         $base = "SELECT 
-            SUM(CASE WHEN ot.estado_proceso = 'en_proceso' THEN 1 ELSE 0 END) AS en_proceso,
-            SUM(CASE WHEN ot.estado_proceso = 'finalizado' THEN 1 ELSE 0 END) AS finalizadas,
-            SUM(CASE WHEN ot.nivel_criticidad = 'critica' AND ot.estado_proceso != 'finalizado' THEN 1 ELSE 0 END) AS criticas,
-            SUM(CASE WHEN ot.fecha_limite_ejecucion < CURDATE() AND ot.estado_proceso NOT IN ('finalizado','rechazado') THEN 1 ELSE 0 END) AS atrasadas,
-            SUM(CASE WHEN ot.estado_proceso = 'recibido' THEN 1 ELSE 0 END) AS recibido,
+            SUM(CASE WHEN ot.estado_proceso = 'en_ejecucion' THEN 1 ELSE 0 END) AS en_proceso,
+            SUM(CASE WHEN ot.estado_proceso = 'cerrado' THEN 1 ELSE 0 END) AS finalizadas,
+            SUM(CASE WHEN ot.nivel_criticidad = 'critica' AND ot.estado_proceso != 'cerrado' THEN 1 ELSE 0 END) AS criticas,
+            SUM(CASE WHEN ot.fecha_limite_ejecucion < CURDATE() AND ot.estado_proceso NOT IN ('cerrado','rechazado') THEN 1 ELSE 0 END) AS atrasadas,
+            SUM(CASE WHEN ot.estado_proceso = 'solicitado' THEN 1 ELSE 0 END) AS recibido,
             SUM(CASE WHEN ot.estado_proceso = 'rechazado' THEN 1 ELSE 0 END) AS rechazado,
-            SUM(CASE WHEN ot.estado_proceso IN ('recibido','en_proceso') THEN 1 ELSE 0 END) AS total_activas
+            SUM(CASE WHEN ot.estado_proceso IN ('solicitado','en_ejecucion') THEN 1 ELSE 0 END) AS total_activas
             FROM " . $this->table . " ot
             LEFT JOIN activos a ON ot.id_activo = a.id_activo
             WHERE ot.activo = 1";
@@ -319,11 +333,11 @@ class OrdenTrabajo {
         $stmt->execute();
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return [
-            'en_proceso' => (int)($row['en_proceso'] ?? 0),
+            'en_ejecucion' => (int)($row['en_ejecucion'] ?? 0),
             'finalizadas' => (int)($row['finalizadas'] ?? 0),
             'criticas' => (int)($row['criticas'] ?? 0),
             'atrasadas' => (int)($row['atrasadas'] ?? 0),
-            'recibido' => (int)($row['recibido'] ?? 0),
+            'solicitado' => (int)($row['solicitado'] ?? 0),
             'rechazado' => (int)($row['rechazado'] ?? 0),
             'total_activas' => (int)($row['total_activas'] ?? 0),
         ];
@@ -336,9 +350,9 @@ class OrdenTrabajo {
     public function obtenerDatosTiemposFinalizacion($filtros = []) {
         $query = "SELECT ot.id_orden, ot.numero_radicado, ot.fecha_creacion, ot.fecha_limite_ejecucion, ot.fecha_actualizacion,
                   (SELECT MIN(h.fecha_cambio) FROM ordenes_historial h 
-                   WHERE h.id_orden = ot.id_orden AND h.tipo_cambio = 'estado' AND h.valor_nuevo = 'finalizado') AS fecha_finalizacion
+                   WHERE h.id_orden = ot.id_orden AND h.tipo_cambio = 'estado' AND h.valor_nuevo = 'cerrado') AS fecha_finalizacion
                   FROM " . $this->table . " ot
-                  WHERE ot.activo = 1 AND ot.estado_proceso = 'finalizado'";
+                  WHERE ot.activo = 1 AND ot.estado_proceso = 'cerrado'";
         $params = [];
         if (isset($filtros['asignado_a']) && $filtros['asignado_a'] !== '') {
             if ($filtros['asignado_a'] === 'sin_asignar') {
@@ -370,12 +384,12 @@ class OrdenTrabajo {
                     u.id_usuario,
                     u.nombre,
                     u.email,
-                    COALESCE(SUM(CASE WHEN ot.estado_proceso IN ('recibido','en_proceso') THEN 1 ELSE 0 END), 0) AS total_activas,
-                    COALESCE(SUM(CASE WHEN ot.estado_proceso = 'en_proceso' THEN 1 ELSE 0 END), 0) AS en_proceso,
-                    COALESCE(SUM(CASE WHEN ot.estado_proceso = 'recibido' THEN 1 ELSE 0 END), 0) AS recibido,
-                    COALESCE(SUM(CASE WHEN ot.estado_proceso = 'finalizado' THEN 1 ELSE 0 END), 0) AS finalizadas,
-                    COALESCE(SUM(CASE WHEN ot.fecha_limite_ejecucion < CURDATE() AND ot.estado_proceso NOT IN ('finalizado','rechazado') THEN 1 ELSE 0 END), 0) AS atrasadas,
-                    COALESCE(SUM(CASE WHEN ot.nivel_criticidad = 'critica' AND ot.estado_proceso != 'finalizado' THEN 1 ELSE 0 END), 0) AS criticas
+                    COALESCE(SUM(CASE WHEN ot.estado_proceso IN ('solicitado','en_ejecucion') THEN 1 ELSE 0 END), 0) AS total_activas,
+                    COALESCE(SUM(CASE WHEN ot.estado_proceso = 'en_ejecucion' THEN 1 ELSE 0 END), 0) AS en_proceso,
+                    COALESCE(SUM(CASE WHEN ot.estado_proceso = 'solicitado' THEN 1 ELSE 0 END), 0) AS recibido,
+                    COALESCE(SUM(CASE WHEN ot.estado_proceso = 'cerrado' THEN 1 ELSE 0 END), 0) AS finalizadas,
+                    COALESCE(SUM(CASE WHEN ot.fecha_limite_ejecucion < CURDATE() AND ot.estado_proceso NOT IN ('cerrado','rechazado') THEN 1 ELSE 0 END), 0) AS atrasadas,
+                    COALESCE(SUM(CASE WHEN ot.nivel_criticidad = 'critica' AND ot.estado_proceso != 'cerrado' THEN 1 ELSE 0 END), 0) AS criticas
                   FROM usuarios u
                   LEFT JOIN " . $this->table . " ot ON ot.id_usuario_asignado = u.id_usuario AND ot.activo = 1
                   WHERE u.rol = 'operario' AND u.activo = 1

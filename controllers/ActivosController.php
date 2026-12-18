@@ -295,7 +295,7 @@ class ActivosController {
         $ultimaFecha = null;
 
         foreach ($ordenes as $orden) {
-            if (($orden['estado_orden'] ?? '') !== 'finalizado') {
+            if (($orden['estado_orden'] ?? '') !== 'cerrado') {
                 $estadisticas['abiertas']++;
             }
 

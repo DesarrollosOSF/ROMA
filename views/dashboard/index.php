@@ -511,10 +511,10 @@ $es_admin = Usuario::esAdminGeneral($rol_actual);
                                     <td>
                                         <?php
                                         $estado_class = [
-                                            'recibido' => 'badge-recibido',
-                                            'en_proceso' => 'badge-en_proceso',
+                                            'solicitado' => 'badge-solicitado',
+                                            'en_ejecucion' => 'badge-en_ejecucion',
                                             'rechazado' => 'badge-rechazado',
-                                            'finalizado' => 'badge-finalizado'
+                                            'cerrado' => 'badge-cerrado'
                                         ];
                                         $class = $estado_class[$orden['estado_proceso']] ?? 'badge-secondary';
                                         ?>
@@ -542,9 +542,9 @@ $es_admin = Usuario::esAdminGeneral($rol_actual);
                                             $fecha_limite = new DateTime($orden['fecha_limite_ejecucion']);
                                             $hoy = new DateTime();
                                             $dias_restantes = $hoy->diff($fecha_limite)->days;
-                                            if ($fecha_limite < $hoy && $orden['estado_proceso'] !== 'finalizado') {
+                                            if ($fecha_limite < $hoy && $orden['estado_proceso'] !== 'cerrado') {
                                                 echo '<span class="text-danger">' . $fecha_limite->format('d/m/Y') . '</span>';
-                                            } elseif ($dias_restantes <= 3 && $orden['estado_proceso'] !== 'finalizado') {
+                                            } elseif ($dias_restantes <= 3 && $orden['estado_proceso'] !== 'cerrado') {
                                                 echo '<span class="text-warning">' . $fecha_limite->format('d/m/Y') . '</span>';
                                             } else {
                                                 echo $fecha_limite->format('d/m/Y');
@@ -620,10 +620,10 @@ $es_admin = Usuario::esAdminGeneral($rol_actual);
                                     <td>
                                         <?php
                                         $estado_class = [
-                                            'recibido' => 'badge-recibido',
-                                            'en_proceso' => 'badge-en_proceso',
+                                            'solicitado' => 'badge-solicitado',
+                                            'en_ejecucion' => 'badge-en_ejecucion',
                                             'rechazado' => 'badge-rechazado',
-                                            'finalizado' => 'badge-finalizado'
+                                            'cerrado' => 'badge-cerrado'
                                         ];
                                         $class = $estado_class[$orden['estado_proceso']] ?? 'badge-secondary';
                                         ?>

@@ -62,7 +62,7 @@ require_once __DIR__ . '/../../models/Usuario.php';
                             </option>
                         <?php endforeach; ?>
                     </select>
-                    <small class="text-muted">Por defecto no se muestran órdenes finalizadas. Seleccione "Cerrado" para verlas.</small>
+                    <small class="text-muted">Por defecto no se muestran órdenes cerradas, rechazadas o devueltas. Seleccione un estado específico para verlas.</small>
                 </div>
                 
                 <div class="form-group">
@@ -256,9 +256,9 @@ require_once __DIR__ . '/../../models/Usuario.php';
                                         $hoy = new DateTime();
                                         $dias_restantes = $hoy->diff($fecha_limite)->days;
                                         
-                                        if ($fecha_limite < $hoy && $orden['estado_proceso'] !== 'finalizado') {
+                                        if ($fecha_limite < $hoy && $orden['estado_proceso'] !== 'cerrado') {
                                             echo '<span class="text-danger"><i class="fas fa-exclamation-triangle"></i> ';
-                                        } elseif ($dias_restantes <= 3 && $orden['estado_proceso'] !== 'finalizado') {
+                                        } elseif ($dias_restantes <= 3 && $orden['estado_proceso'] !== 'cerrado') {
                                             echo '<span class="text-warning"><i class="fas fa-clock"></i> ';
                                         } else {
                                             echo '<span>';

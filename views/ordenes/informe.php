@@ -61,10 +61,10 @@ $fecha_hasta_val = $_GET['fecha_hasta'] ?? '';
                             <th>Usuario (creador)</th>
                             <th>Email</th>
                             <th>Total</th>
-                            <th><?php echo $estados['recibido'] ?? 'Recibido'; ?></th>
-                            <th><?php echo $estados['en_proceso'] ?? 'En Proceso'; ?></th>
+                            <th><?php echo $estados['solicitado'] ?? 'solicitado'; ?></th>
+                            <th><?php echo $estados['en_ejecucion'] ?? 'En Ejecucion'; ?></th>
                             <th><?php echo $estados['rechazado'] ?? 'Rechazado'; ?></th>
-                            <th><?php echo $estados['finalizado'] ?? 'Finalizado'; ?></th>
+                            <th><?php echo $estados['cerrado'] ?? 'cerrado'; ?></th>
                             <th>Acciones</th>
                         </tr>
                     </thead>
@@ -80,10 +80,10 @@ $fecha_hasta_val = $_GET['fecha_hasta'] ?? '';
                                 <td>
                                     <span class="badge badge-info"><?php echo (int)$fila['total']; ?></span>
                                 </td>
-                                <td><?php echo (int)$fila['recibido']; ?></td>
-                                <td><?php echo (int)$fila['en_proceso']; ?></td>
+                                <td><?php echo (int)$fila['solicitado']; ?></td>
+                                <td><?php echo (int)$fila['en_ejecucion']; ?></td>
                                 <td><?php echo (int)$fila['rechazado']; ?></td>
-                                <td><?php echo (int)$fila['finalizado']; ?></td>
+                                <td><?php echo (int)$fila['cerrado']; ?></td>
                                 <td>
                                     <a href="<?php echo BASE_URL; ?>index.php?action=ordenes&creado_por=<?php echo (int)$fila['id_usuario']; ?>" 
                                        class="btn btn-sm btn-primary" title="Ver órdenes creadas por este usuario">

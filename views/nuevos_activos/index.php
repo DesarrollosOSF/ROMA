@@ -59,8 +59,10 @@ foreach (($reporte['porSede'] ?? []) as $s) {
     <div class="stat-card stat-primary">
         <div class="stat-icon"><i class="fas fa-boxes"></i></div>
         <div class="stat-content">
-            <h3><?php echo number_format($reporte['total'] ?? 0); ?></h3>
-            <p>Total Activos</p>
+            <a href="<?php echo BASE_URL; ?>index.php?action=nuevos_activos&subaction=listado" class="stat-link">
+                <h3><?php echo number_format($reporte['total'] ?? 0); ?></h3>
+                <p>Total Activos</p>
+            </a>
         </div>
     </div>
     <div class="stat-card stat-success">
@@ -73,11 +75,28 @@ foreach (($reporte['porSede'] ?? []) as $s) {
     <?php foreach (($reporte['porEstado'] ?? []) as $e): ?>
         <div class="stat-card stat-info">
             <div class="stat-content">
-                <h3><?php echo number_format($e['total']); ?></h3>
-                <p><?php echo htmlspecialchars($estados[$e['estado']] ?? $e['estado']); ?></p>
+                <a href="<?php echo BASE_URL; ?>index.php?action=nuevos_activos&subaction=listado&estado=<?php echo urlencode($e['estado']); ?>" class="stat-link">
+                    <h3><?php echo number_format($e['total']); ?></h3>
+                    <p><?php echo htmlspecialchars($estados[$e['estado']] ?? $e['estado']); ?></p>
+                </a>
             </div>
         </div>
     <?php endforeach; ?>
+</div>
+
+<div class="card">
+    <div class="card-header"><h3><i class="fas fa-chart-line"></i> Informes y Exportación</h3></div>
+    <div class="card-body" style="display:flex; gap:1rem; flex-wrap:wrap;">
+        <a href="<?php echo BASE_URL; ?>index.php?action=nuevos_activos&subaction=informe_direccion" class="btn btn-info" style="flex:1; text-align:center;">
+            <i class="fas fa-sitemap"></i><br>Informe por Dirección
+        </a>
+        <a href="<?php echo BASE_URL; ?>index.php?action=nuevos_activos&subaction=auditoria" class="btn btn-secondary" style="flex:1; text-align:center;">
+            <i class="fas fa-shield-alt"></i><br>Auditoría General
+        </a>
+        <a href="<?php echo BASE_URL; ?>index.php?action=nuevos_activos&subaction=listado&generar_listado=1" class="btn btn-success" style="flex:1; text-align:center;">
+            <i class="fas fa-file-pdf"></i><br>Listado Filtrado (PDF)
+        </a>
+    </div>
 </div>
 
 <div class="card">

@@ -39,11 +39,11 @@ $usuario_id = $_SESSION['usuario_id'] ?? null;
                     <div class="operario-stat-body">
                         <div class="stat-row">
                             <span class="stat-label">En Proceso:</span>
-                            <span class="stat-value text-warning"><?php echo $stats['en_proceso']; ?></span>
+                            <span class="stat-value text-warning"><?php echo $stats['en_ejecucion']; ?></span>
                         </div>
                         <div class="stat-row">
                             <span class="stat-label">Finalizadas:</span>
-                            <span class="stat-value text-success"><?php echo $stats['finalizado']; ?></span>
+                            <span class="stat-value text-success"><?php echo $stats['cerrado']; ?></span>
                         </div>
                         <div class="stat-row">
                             <span class="stat-label">Críticas:</span>
@@ -264,7 +264,7 @@ $usuario_id = $_SESSION['usuario_id'] ?? null;
                                         <strong><?php echo htmlspecialchars($data['nombre']); ?></strong>
                                         <?php if ($stats): ?>
                                             <div class="operario-stats-mini">
-                                                <span class="badge badge-sm badge-warning"><?php echo $stats['en_proceso']; ?> en proceso</span>
+                                                <span class="badge badge-sm badge-warning"><?php echo $stats['en_ejecucion']; ?> en proceso</span>
                                                 <?php if ($stats['atrasadas'] > 0): ?>
                                                     <span class="badge badge-sm badge-danger"><?php echo $stats['atrasadas']; ?> atrasadas</span>
                                                 <?php endif; ?>
@@ -298,10 +298,10 @@ $usuario_id = $_SESSION['usuario_id'] ?? null;
                                         
                                         foreach ($ordenes_dia as $orden):
                                             $estado_class = [
-                                                'recibido' => 'orden-recibido',
-                                                'en_proceso' => 'orden-en_proceso',
+                                                'solicitado' => 'orden-recibido',
+                                                'en_ejecucion' => 'orden-en_proceso',
                                                 'rechazado' => 'orden-rechazado',
-                                                'finalizado' => 'orden-finalizado'
+                                                'cerrado' => 'orden-finalizado'
                                             ];
                                             $criticidad_class = [
                                                 'critica' => 'criticidad-critica',
@@ -311,7 +311,7 @@ $usuario_id = $_SESSION['usuario_id'] ?? null;
                                             ];
                                             $class = $estado_class[$orden['estado_proceso']] ?? '';
                                             $criticidad = $criticidad_class[$orden['nivel_criticidad']] ?? '';
-                                            $es_atrasada = (new DateTime($orden['fecha_limite_ejecucion']) < new DateTime() && $orden['estado_proceso'] !== 'finalizado');
+                                            $es_atrasada = (new DateTime($orden['fecha_limite_ejecucion']) < new DateTime() && $orden['estado_proceso'] !== 'cerrado');
                                         ?>
                                             <div class="orden-item <?php echo $class . ' ' . $criticidad; ?> <?php echo $es_atrasada ? 'atrasada' : ''; ?>" 
                                                  draggable="true" 
@@ -387,10 +387,10 @@ $usuario_id = $_SESSION['usuario_id'] ?? null;
                                                     $fecha_limite = new DateTime($orden['fecha_limite_ejecucion']);
                                                     if ($fecha_limite->format('Y-m-d') === $dia->format('Y-m-d')):
                                                         $estado_class = [
-                                                            'recibido' => 'orden-recibido',
-                                                            'en_proceso' => 'orden-en_proceso',
+                                                            'solicitado' => 'orden-recibido',
+                                                            'en_ejecucion' => 'orden-en_proceso',
                                                             'rechazado' => 'orden-rechazado',
-                                                            'finalizado' => 'orden-finalizado'
+                                                            'cerrado' => 'orden-finalizado'
                                                         ];
                                                         $criticidad_class = [
                                                             'critica' => 'criticidad-critica',
@@ -445,10 +445,10 @@ $usuario_id = $_SESSION['usuario_id'] ?? null;
                                     <?php else: ?>
                                         <?php foreach ($ordenes_dia as $orden): 
                                             $estado_class = [
-                                                'recibido' => 'orden-recibido',
-                                                'en_proceso' => 'orden-en_proceso',
+                                                'solicitado' => 'orden-recibido',
+                                                'en_ejecucion' => 'orden-en_proceso',
                                                 'rechazado' => 'orden-rechazado',
-                                                'finalizado' => 'orden-finalizado'
+                                                'cerrado' => 'orden-finalizado'
                                             ];
                                         ?>
                                             <div class="orden-item-detalle" 

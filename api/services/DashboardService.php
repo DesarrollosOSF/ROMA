@@ -66,16 +66,16 @@ class DashboardService
 
         if ($puedeVerOrdenes) {
             $stats['total_ordenes'] = self::fetchScalarFiltered($conn, "SELECT COUNT(*) FROM ordenes_trabajo ot WHERE ot.activo = 1", $rol, $usuarioId, 'ot');
-            $stats['ordenes_pendientes'] = self::fetchScalarFiltered($conn, "SELECT COUNT(*) FROM ordenes_trabajo ot WHERE ot.activo = 1 AND ot.estado_proceso IN ('recibido', 'en_proceso')", $rol, $usuarioId, 'ot');
-            $stats['ordenes_finalizadas'] = self::fetchScalarFiltered($conn, "SELECT COUNT(*) FROM ordenes_trabajo ot WHERE ot.activo = 1 AND ot.estado_proceso = 'finalizado'", $rol, $usuarioId, 'ot');
-            $stats['ordenes_urgentes'] = self::fetchScalarFiltered($conn, "SELECT COUNT(*) FROM ordenes_trabajo ot WHERE ot.activo = 1 AND ot.estado_proceso IN ('recibido', 'en_proceso') AND ot.fecha_limite_ejecucion IS NOT NULL AND ot.fecha_limite_ejecucion <= DATE_ADD(CURDATE(), INTERVAL 3 DAY)", $rol, $usuarioId, 'ot');
-            $stats['ordenes_criticas'] = self::fetchScalarFiltered($conn, "SELECT COUNT(*) FROM ordenes_trabajo ot WHERE ot.activo = 1 AND ot.estado_proceso IN ('recibido', 'en_proceso') AND ot.nivel_criticidad IN ('critica', 'alta')", $rol, $usuarioId, 'ot');
+            $stats['ordenes_pendientes'] = self::fetchScalarFiltered($conn, "SELECT COUNT(*) FROM ordenes_trabajo ot WHERE ot.activo = 1 AND ot.estado_proceso IN ('solicitado', 'en_ejecucion')", $rol, $usuarioId, 'ot');
+            $stats['ordenes_finalizadas'] = self::fetchScalarFiltered($conn, "SELECT COUNT(*) FROM ordenes_trabajo ot WHERE ot.activo = 1 AND ot.estado_proceso = 'cerrado'", $rol, $usuarioId, 'ot');
+            $stats['ordenes_urgentes'] = self::fetchScalarFiltered($conn, "SELECT COUNT(*) FROM ordenes_trabajo ot WHERE ot.activo = 1 AND ot.estado_proceso IN ('solicitado', 'en_ejecucion') AND ot.fecha_limite_ejecucion IS NOT NULL AND ot.fecha_limite_ejecucion <= DATE_ADD(CURDATE(), INTERVAL 3 DAY)", $rol, $usuarioId, 'ot');
+            $stats['ordenes_criticas'] = self::fetchScalarFiltered($conn, "SELECT COUNT(*) FROM ordenes_trabajo ot WHERE ot.activo = 1 AND ot.estado_proceso IN ('solicitado', 'en_ejecucion') AND ot.nivel_criticidad IN ('critica', 'alta')", $rol, $usuarioId, 'ot');
 
             $params = [];
             $query = "SELECT AVG(TIMESTAMPDIFF(HOUR, fecha_creacion, fecha_actualizacion)) as horas_promedio
                       FROM ordenes_trabajo ot
                       WHERE ot.activo = 1 
-                      AND ot.estado_proceso = 'finalizado'
+                      AND ot.estado_proceso = 'cerrado'
                       AND ot.fecha_actualizacion >= DATE_SUB(NOW(), INTERVAL 30 DAY)";
             $query = self::aplicarFiltroOrdenes($query, $rol, $usuarioId, $params, 'ot');
             $stmt = $conn->prepare($query);
@@ -171,7 +171,7 @@ class DashboardService
         $stmt = $conn->prepare("SELECT a.id_activo, a.nombre_activo, a.codigo_interno,
                          SUM(CASE WHEN ot.nivel_criticidad = 'critica' THEN 1 ELSE 0 END) as criticas,
                          SUM(CASE WHEN ot.nivel_criticidad = 'alta' THEN 1 ELSE 0 END) as altas,
-                         SUM(CASE WHEN ot.estado_proceso <> 'finalizado' THEN 1 ELSE 0 END) as abiertas
+                         SUM(CASE WHEN ot.estado_proceso <> 'cerrado' THEN 1 ELSE 0 END) as abiertas
                   FROM activos a
                   LEFT JOIN ordenes_trabajo ot ON ot.id_activo = a.id_activo AND ot.activo = 1
                   WHERE a.activo = 1
@@ -232,7 +232,7 @@ class DashboardService
                   FROM ordenes_trabajo ot
                   LEFT JOIN activos a ON ot.id_activo = a.id_activo
                   WHERE ot.activo = 1
-                  AND ot.estado_proceso IN ('recibido', 'en_proceso')
+                  AND ot.estado_proceso IN ('solicitado', 'en_ejecucion')
                   AND ot.nivel_criticidad IN ('critica', 'alta')";
         $query = self::aplicarFiltroOrdenes($query, $rol, $usuarioId, $params, 'ot');
         $query .= " ORDER BY FIELD(ot.nivel_criticidad, 'critica', 'alta'), ot.fecha_limite_ejecucion ASC LIMIT :limite";
@@ -250,9 +250,9 @@ class DashboardService
     {
         $conn = self::getConnection();
         $stmt = $conn->prepare("SELECT u.id_usuario, u.nombre,
-                         SUM(CASE WHEN ot.estado_proceso = 'finalizado' THEN 1 ELSE 0 END) as finalizadas,
-                         SUM(CASE WHEN ot.estado_proceso IN ('recibido','en_proceso') THEN 1 ELSE 0 END) as abiertas,
-                         AVG(CASE WHEN ot.estado_proceso = 'finalizado'
+                         SUM(CASE WHEN ot.estado_proceso = 'cerrado' THEN 1 ELSE 0 END) as finalizadas,
+                         SUM(CASE WHEN ot.estado_proceso IN ('solicitado','en_ejecucion') THEN 1 ELSE 0 END) as abiertas,
+                         AVG(CASE WHEN ot.estado_proceso = 'cerrado'
                                   THEN TIMESTAMPDIFF(HOUR, ot.fecha_creacion, ot.fecha_actualizacion)
                                   ELSE NULL END) as horas_promedio
                   FROM usuarios u
@@ -274,7 +274,7 @@ class DashboardService
                          AVG(TIMESTAMPDIFF(HOUR, ot.fecha_creacion, ot.fecha_actualizacion)) as horas_promedio
                   FROM ordenes_trabajo ot
                   WHERE ot.activo = 1
-                  AND ot.estado_proceso = 'finalizado'
+                  AND ot.estado_proceso = 'cerrado'
                   AND ot.fecha_actualizacion >= DATE_SUB(NOW(), INTERVAL 14 DAY)";
         $query = self::aplicarFiltroOrdenes($query, $rol, $usuarioId, $params, 'ot');
         $query .= " GROUP BY DATE(ot.fecha_actualizacion)

@@ -25,6 +25,12 @@ class NuevoActivo {
     public $nombre;
     public $sede;
     public $estado = 'operativo';
+    public $fecha_adquisicion;
+    public $vida_util_anos;
+    public $valor_residual;
+    public $metodo_depreciacion;
+    public $depreciacion_acumulada;
+    public $valor_libro;
     public $usuario_creacion;
     public $origen_auditoria = 'web';
 
@@ -375,10 +381,10 @@ class NuevoActivo {
         $conAlm = $this->tieneColumna('id_almacen');
         $q = "INSERT INTO {$this->table}
               (id_categoria, " . ($conTrab ? "id_trabajador, " : "") . ($conAlm ? "id_almacen, " : "") . "codigo, codigo_serial, " . ($conPlaca ? "codigo_placa, " : "") . "nombre, "
-              . ($conNuevos ? "fecha_ingreso, codigo_cuenta_contable, codigo_grupo_activo_fijo, descripcion, valor, " : "")
+              . ($conNuevos ? "fecha_ingreso, fecha_adquisicion, vida_util_anos, valor_residual, metodo_depreciacion, depreciacion_acumulada, valor_libro, codigo_cuenta_contable, codigo_grupo_activo_fijo, descripcion, valor, " : "")
               . "sede, estado, " . ($conRespGen ? "responsable_general, " : "") . ($conRespSec ? "responsable_secundario, " : "") . "usuario_creacion)
               VALUES (:cat, " . ($conTrab ? ":trab, " : "") . ($conAlm ? ":alm, " : "") . ":cod, :ser, " . ($conPlaca ? ":placa, " : "") . ":nom, "
-              . ($conNuevos ? ":fing, :ccc, :cgaf, :desc, :valor, " : "")
+              . ($conNuevos ? ":fing, :fad, :vua, :vr, :md, :da, :vl, :ccc, :cgaf, :desc, :valor, " : "")
               . ":sede, :est, " . ($conRespGen ? ":rg, " : "") . ($conRespSec ? ":rs, " : "") . ":u)";
         $s = $this->conn->prepare($q);
         $s->bindValue(':cat', (int)$this->id_categoria, PDO::PARAM_INT);
@@ -396,6 +402,12 @@ class NuevoActivo {
         $s->bindValue(':nom', trim($this->nombre));
         if ($conNuevos) {
             $s->bindValue(':fing', $this->fecha_ingreso ?: null);
+            $s->bindValue(':fad', $this->fecha_adquisicion ?: null);
+            $s->bindValue(':vua', !empty($this->vida_util_anos) ? (int)$this->vida_util_anos : null);
+            $s->bindValue(':vr', ($this->valor_residual === '' || $this->valor_residual === null) ? null : $this->valor_residual);
+            $s->bindValue(':md', $this->metodo_depreciacion ?: 'lineal');
+            $s->bindValue(':da', ($this->depreciacion_acumulada === '' || $this->depreciacion_acumulada === null) ? 0 : $this->depreciacion_acumulada);
+            $s->bindValue(':vl', ($this->valor_libro === '' || $this->valor_libro === null) ? null : $this->valor_libro);
             $s->bindValue(':ccc', trim($this->codigo_cuenta_contable ?? '') ?: null);
             $s->bindValue(':cgaf', trim($this->codigo_grupo_activo_fijo ?? '') ?: null);
             $s->bindValue(':desc', trim($this->descripcion ?? '') ?: null);
@@ -457,7 +469,7 @@ class NuevoActivo {
               . "codigo = :cod, codigo_serial = :ser, "
               . ($conPlaca ? "codigo_placa = :placa, " : "")
               . "nombre = :nom, "
-              . ($conNuevos ? "fecha_ingreso = :fing, codigo_cuenta_contable = :ccc, codigo_grupo_activo_fijo = :cgaf, descripcion = :desc, valor = :valor, " : "")
+              . ($conNuevos ? "fecha_ingreso = :fing, fecha_adquisicion = :fad, vida_util_anos = :vua, valor_residual = :vr, metodo_depreciacion = :md, depreciacion_acumulada = :da, valor_libro = :vl, codigo_cuenta_contable = :ccc, codigo_grupo_activo_fijo = :cgaf, descripcion = :desc, valor = :valor, " : "")
               . "sede = :sede, estado = :est, "
               . ($conRespGen ? "responsable_general = :rg, " : "")
               . ($conRespSec ? "responsable_secundario = :rs, " : "")
@@ -479,6 +491,12 @@ class NuevoActivo {
         $s->bindValue(':nom', trim($this->nombre));
         if ($conNuevos) {
             $s->bindValue(':fing', $this->fecha_ingreso ?: null);
+            $s->bindValue(':fad', $this->fecha_adquisicion ?: null);
+            $s->bindValue(':vua', !empty($this->vida_util_anos) ? (int)$this->vida_util_anos : null);
+            $s->bindValue(':vr', ($this->valor_residual === '' || $this->valor_residual === null) ? null : $this->valor_residual);
+            $s->bindValue(':md', $this->metodo_depreciacion ?: 'lineal');
+            $s->bindValue(':da', ($this->depreciacion_acumulada === '' || $this->depreciacion_acumulada === null) ? 0 : $this->depreciacion_acumulada);
+            $s->bindValue(':vl', ($this->valor_libro === '' || $this->valor_libro === null) ? null : $this->valor_libro);
             $s->bindValue(':ccc', trim($this->codigo_cuenta_contable ?? '') ?: null);
             $s->bindValue(':cgaf', trim($this->codigo_grupo_activo_fijo ?? '') ?: null);
             $s->bindValue(':desc', trim($this->descripcion ?? '') ?: null);
@@ -1039,5 +1057,206 @@ class NuevoActivo {
         }
         $this->usuario_creacion = $prev;
         $this->origen_auditoria = $prevOrigen;
+    }
+
+    /**
+     * Calcula la depreciación mensual usando el método lineal.
+     * Fórmula: (valor - valor_residual) / (vida_util_anos * 12)
+     */
+    public function calcularDepreciacionMensual($idNuevoActivo = null) {
+        $id = $idNuevoActivo !== null ? (int)$idNuevoActivo : (int)($this->id_nuevo_activo ?? 0);
+        if ($id <= 0) return 0;
+        try {
+            $s = $this->conn->prepare("SELECT valor, valor_residual, vida_util_anos, fecha_adquisicion FROM {$this->table} WHERE id_nuevo_activo = :id AND activo = 1 LIMIT 1");
+            $s->bindValue(':id', $id, PDO::PARAM_INT);
+            $s->execute();
+            $row = $s->fetch();
+            if (!$row) return 0;
+            $valor = (float)($row['valor'] ?? 0);
+            $valorResidual = (float)($row['valor_residual'] ?? 0);
+            $vidaUtil = (int)($row['vida_util_anos'] ?? 0);
+            if ($vidaUtil <= 0) return 0;
+            $meses = $vidaUtil * 12;
+            $depreciable = $valor - $valorResidual;
+            if ($depreciable <= 0) return 0;
+            return round($depreciable / $meses, 2);
+        } catch (Exception $e) {
+            error_log("NuevoActivo::calcularDepreciacionMensual: " . $e->getMessage());
+            return 0;
+        }
+    }
+
+    /**
+     * Genera el historial de depreciación mensual para un activo.
+     * Crea registros desde la fecha de adquisición hasta el mes actual o fin de vida útil.
+     */
+    public function generarTablaDepreciacion($idNuevoActivo = null) {
+        $id = $idNuevoActivo !== null ? (int)$idNuevoActivo : (int)($this->id_nuevo_activo ?? 0);
+        if ($id <= 0) return false;
+        try {
+            $s = $this->conn->prepare("SELECT *, (valor - COALESCE(valor_residual, 0)) AS depreciable FROM {$this->table} WHERE id_nuevo_activo = :id AND activo = 1 LIMIT 1");
+            $s->bindValue(':id', $id, PDO::PARAM_INT);
+            $s->execute();
+            $row = $s->fetch();
+            if (!$row) return false;
+            $fechaAdq = $row['fecha_adquisicion'] ? new DateTime($row['fecha_adquisicion']) : null;
+            $vidaUtil = (int)($row['vida_util_anos'] ?? 0);
+            $valor = (float)($row['valor'] ?? 0);
+            $valorResidual = (float)($row['valor_residual'] ?? 0);
+            $metodo = $row['metodo_depreciacion'] ?? 'lineal';
+            if (!$fechaAdq || $vidaUtil <= 0 || $metodo !== 'lineal') return false;
+            $mesesTotales = $vidaUtil * 12;
+            $depreciable = $valor - $valorResidual;
+            $depMensual = round($depreciable / $mesesTotales, 2);
+            $acumulada = 0;
+            $mesActual = clone $fechaAdq;
+            $mesActual->setDate($mesActual->format('Y'), $mesActual->format('m'), 1);
+            $hoy = new DateTime();
+            $hoy->setDate($hoy->format('Y'), $hoy->format('m'), 1);
+            $mesLimite = clone $fechaAdq;
+            $mesLimite->modify("+{$mesesTotales} months");
+            $mesFin = $mesActual < $hoy ? $mesActual : $hoy;
+            if ($mesFin > $mesLimite) $mesFin = $mesLimite;
+            // Eliminar registros existentes para recalcular
+            $this->conn->prepare("DELETE FROM nuevos_activos_depreciacion WHERE id_nuevo_activo = :id")->execute([$id]);
+            $insert = $this->conn->prepare("INSERT INTO nuevos_activos_depreciacion (id_nuevo_activo, mes, depreciacion_mensual, depreciacion_acumulada, valor_libro, fecha_calculo) VALUES (:id, :mes, :dm, :da, :vl, NOW())");
+            $cont = 0;
+            while ($mesActual <= $mesFin && $cont < $mesesTotales) {
+                $acumulada = round(min($acumulada + $depMensual, $depreciable), 2);
+                $vl = round(max($valor - $acumulada, $valorResidual), 2);
+                $insert->execute([
+                    ':id' => $id,
+                    ':mes' => $mesActual->format('Y-m-01'),
+                    ':dm' => $depMensual,
+                    ':da' => $acumulada,
+                    ':vl' => $vl,
+                ]);
+                $mesActual->modify('+1 month');
+                $cont++;
+            }
+            // Actualizar totales en el activo
+            $upd = $this->conn->prepare("UPDATE {$this->table} SET depreciacion_acumulada = :da, valor_libro = :vl WHERE id_nuevo_activo = :id");
+            $upd->execute([
+                ':da' => round(min($acumulada, $depreciable), 2),
+                ':vl' => round(max($valor - min($acumulada, $depreciable), $valorResidual), 2),
+                ':id' => $id,
+            ]);
+            return true;
+        } catch (Exception $e) {
+            error_log("NuevoActivo::generarTablaDepreciacion: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Obtiene el historial de depreciación de un activo ordenado por mes.
+     */
+    public function obtenerHistorialDepreciacion($idNuevoActivo) {
+        try {
+            $s = $this->conn->prepare("SELECT * FROM nuevos_activos_depreciacion WHERE id_nuevo_activo = :id ORDER BY mes ASC");
+            $s->bindValue(':id', (int)$idNuevoActivo, PDO::PARAM_INT);
+            $s->execute();
+            return $s->fetchAll() ?: [];
+        } catch (Exception $e) {
+            error_log("NuevoActivo::obtenerHistorialDepreciacion: " . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * Exporta la auditoría de un activo a formato CSV.
+     * Devuelve el contenido CSV como string.
+     */
+    public function exportarAuditoriaCSV($idNuevoActivo) {
+        try {
+            $s = $this->conn->prepare("SELECT a.*, u.nombre AS usuario_nombre, u.email AS usuario_email FROM nuevos_activos_auditoria a LEFT JOIN usuarios u ON u.id_usuario = a.usuario_modificacion WHERE a.id_nuevo_activo = :id ORDER BY a.fecha_creacion ASC");
+            $s->bindValue(':id', (int)$idNuevoActivo, PDO::PARAM_INT);
+            $s->execute();
+            $rows = $s->fetchAll() ?: [];
+            $csv = "Fecha,Usuario,Email,Tipo,Campo,Valor Anterior,Valor Nuevo,Descripción,Origen\n";
+            foreach ($rows as $r) {
+                $csv .= sprintf(
+                    "%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
+                    $r['fecha_creacion'] ?? '',
+                    $r['usuario_nombre'] ?? '',
+                    $r['usuario_email'] ?? '',
+                    $r['tipo_operacion'] ?? '',
+                    $r['campo_modificado'] ?? '',
+                    '"' . str_replace('"', '""', $r['valor_anterior'] ?? '') . '"',
+                    '"' . str_replace('"', '""', $r['valor_nuevo'] ?? '') . '"',
+                    '"' . str_replace('"', '""', $r['descripcion'] ?? '') . '"',
+                    $r['origen'] ?? ''
+                );
+            }
+            return $csv;
+        } catch (Exception $e) {
+            error_log("NuevoActivo::exportarAuditoriaCSV: " . $e->getMessage());
+            return '';
+        }
+    }
+
+    /** Lista direcciones distintas (para filtros/informes) */
+    public function listarDirecciones() {
+        try {
+            if (!$this->tablaTrabajadoresExiste()) return [];
+            $s = $this->conn->query("SELECT DISTINCT direccion FROM trabajadores_responsables WHERE direccion IS NOT NULL AND direccion <> '' ORDER BY direccion");
+            return $s ? ($s->fetchAll(PDO::FETCH_COLUMN) ?: []) : [];
+        } catch (Exception $e) {
+            error_log("NuevoActivo::listarDirecciones: " . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * Obtiene indicadores por dirección para informes gerenciales.
+     */
+    public function obtenerIndicadoresDireccion($direccion = null, $mes = null, $anio = null, $desde = null, $hasta = null) {
+        try {
+            $conTrab = $this->tablaTrabajadoresExiste();
+            $joinTrab = $conTrab ? " LEFT JOIN trabajadores_responsables t ON t.id_trabajador = n.id_trabajador" : "";
+            $where = "WHERE n.activo = 1";
+            $params = [];
+            if ($direccion && $conTrab) {
+                $where .= " AND t.direccion = :dir";
+                $params[':dir'] = $direccion;
+            }
+            $tieneRango = (!empty($desde) || !empty($hasta));
+            if ($tieneRango) {
+                if (!empty($desde)) {
+                    $where .= " AND DATE(n.fecha_creacion) >= :desde";
+                    $params[':desde'] = $desde;
+                }
+                if (!empty($hasta)) {
+                    $where .= " AND DATE(n.fecha_creacion) <= :hasta";
+                    $params[':hasta'] = $hasta;
+                }
+            } elseif ($mes && $anio) {
+                $where .= " AND MONTH(n.fecha_creacion) = :mes AND YEAR(n.fecha_creacion) = :anio";
+                $params[':mes'] = (int)$mes;
+                $params[':anio'] = (int)$anio;
+            }
+            $q = "SELECT n.estado, COUNT(*) as total, SUM(COALESCE(n.valor, 0)) as valor_total,
+                         SUM(COALESCE(n.depreciacion_acumulada, 0)) as dep_acumulada,
+                         SUM(COALESCE(n.valor_libro, 0)) as valor_libro_total
+                  FROM {$this->table} n $joinTrab $where
+                  GROUP BY n.estado";
+            $s = $this->conn->prepare($q);
+            foreach ($params as $k => $v) $s->bindValue($k, $v);
+            $s->execute();
+            $porEstado = $s->fetchAll() ?: [];
+            // Totales generales
+            $q2 = "SELECT COUNT(*) as total_activos, SUM(COALESCE(n.valor, 0)) as valor_total,
+                          SUM(COALESCE(n.depreciacion_acumulada, 0)) as dep_total,
+                          SUM(COALESCE(n.valor_libro, 0)) as vl_total
+                   FROM {$this->table} n $joinTrab $where";
+            $s2 = $this->conn->prepare($q2);
+            foreach ($params as $k => $v) $s2->bindValue($k, $v);
+            $s2->execute();
+            $totales = $s2->fetch() ?: [];
+            return ['porEstado' => $porEstado, 'totales' => $totales];
+        } catch (Exception $e) {
+            error_log("NuevoActivo::obtenerIndicadoresDireccion: " . $e->getMessage());
+            return ['porEstado' => [], 'totales' => []];
+        }
     }
 }

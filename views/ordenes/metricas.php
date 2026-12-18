@@ -26,7 +26,7 @@ $estados = $estados ?? [];
     <div class="metric-card metric-en-proceso">
         <div class="metric-icon"><i class="fas fa-spinner"></i></div>
         <div class="metric-body">
-            <span class="metric-value"><?php echo (int)($metricas['en_proceso'] ?? 0); ?></span>
+            <span class="metric-value"><?php echo (int)($metricas['en_ejecucion'] ?? 0); ?></span>
             <span class="metric-label">En Proceso</span>
         </div>
     </div>
@@ -87,8 +87,8 @@ $estados = $estados ?? [];
                     $promedio_activas = $n > 0 ? round($promedio_activas / $n, 1) : 0;
                     foreach ($carga_operarios as $op):
                         $activas = (int)($op['total_activas'] ?? 0);
-                        $en_proceso = (int)($op['en_proceso'] ?? 0);
-                        $recibido = (int)($op['recibido'] ?? 0);
+                        $en_proceso = (int)($op['en_ejecucion'] ?? 0);
+                        $recibido = (int)($op['solicitado'] ?? 0);
                         $finalizadas = (int)($op['finalizadas'] ?? 0);
                         $atrasadas = (int)($op['atrasadas'] ?? 0);
                         $criticas = (int)($op['criticas'] ?? 0);
@@ -248,11 +248,11 @@ $estados = $estados ?? [];
         </div>
         <div class="card-body informe-experto">
             <?php
-            $en_proceso = (int)($metricas['en_proceso'] ?? 0);
+            $en_proceso = (int)($metricas['en_ejecucion'] ?? 0);
             $finalizadas = (int)($metricas['finalizadas'] ?? 0);
             $criticas = (int)($metricas['criticas'] ?? 0);
             $atrasadas = (int)($metricas['atrasadas'] ?? 0);
-            $recibido = (int)($metricas['recibido'] ?? 0);
+            $recibido = (int)($metricas['solicitado'] ?? 0);
             $total_activas = (int)($metricas['total_activas'] ?? 0);
             $pct = $informe_tiempos['porcentaje_cumplimiento'] ?? 0;
             $prom_retraso = $informe_tiempos['promedio_dias_retraso'] ?? 0;

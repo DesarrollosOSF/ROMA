@@ -272,6 +272,13 @@ try {
                         $controller->index();
                     }
                     break;
+                case 'auditoria_exportar':
+                    $formato = trim($_GET['formato'] ?? 'csv');
+                    $controller->auditoriaExportar($formato);
+                    break;
+                case 'informe_direccion':
+                    $controller->informeDireccion();
+                    break;
                 case 'almacen':
                     $controller->almacen();
                     break;

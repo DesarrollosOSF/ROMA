@@ -70,18 +70,120 @@ a.pagination-link:hover { background: #eff6ff; border-color: #2563eb; color: #1d
 </div>
 
 <?php if ($esDireccion): ?>
+<?php
+    $mesSel = (int)($_GET['mes'] ?? 0);
+    $anioSel = (int)($_GET['anio'] ?? 0);
+    $desdeSel = trim($_GET['desde'] ?? '');
+    $hastaSel = trim($_GET['hasta'] ?? '');
+    if ($desdeSel === '' && $hastaSel === '' && $mesSel <= 0 && $anioSel <= 0) { $mesSel = (int)date('n'); $anioSel = (int)date('Y'); }
+    $mesesN = ['', 'Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    $exportBase = BASE_URL . 'index.php?action=nuevos_activos&subaction=informe_direccion&direccion=' . urlencode($direccionFiltro) . '&mes=' . $mesSel . '&anio=' . $anioSel . '&desde=' . urlencode($desdeSel) . '&hasta=' . urlencode($hastaSel);
+    $periodoTxt = ($desdeSel || $hastaSel) ? (($desdeSel ?: '...') . ' a ' . ($hastaSel ?: '...')) : (($mesesN[$mesSel] ?? '') . ' ' . $anioSel);
+?>
 <div class="card">
     <div class="card-body" style="padding: 1rem 1.25rem;">
-        <div style="display:flex; align-items:center; gap:.75rem; flex-wrap:wrap;">
-            <span class="estado-pill" style="background:#e0f2fe; color:#075985;">
-                <span class="estado-dot" style="background:#0284c7;"></span>
-                Dirección: <?php echo htmlspecialchars($direccionFiltro); ?>
-            </span>
-            <span class="valor-destacado"><?php echo number_format($total); ?> activo(s) asignado(s)</span>
-            <a href="<?php echo BASE_URL; ?>index.php?action=nuevos_activos&subaction=listado" class="btn btn-secondary btn-sm"><i class="fas fa-undo"></i> Ver todas las direcciones</a>
+        <div style="display:flex; align-items:center; gap:.75rem; flex-wrap:wrap; justify-content:space-between;">
+            <div style="display:flex; align-items:center; gap:.75rem; flex-wrap:wrap;">
+                <span class="estado-pill" style="background:#e0f2fe; color:#075985;">
+                    <span class="estado-dot" style="background:#0284c7;"></span>
+                    Dirección: <?php echo htmlspecialchars($direccionFiltro); ?>
+                </span>
+                <span class="valor-destacado"><?php echo number_format($total); ?> activo(s) asignado(s)</span>
+            </div>
+            <div style="display:flex; gap:.5rem; flex-wrap:wrap;">
+                <a href="<?php echo $exportBase; ?>&exportar=1&formato=xls" class="btn btn-success btn-sm"><i class="fas fa-file-excel"></i> Exportar Excel (.xls)</a>
+                <a href="<?php echo $exportBase; ?>&exportar=1&formato=pdf" target="_blank" class="btn btn-danger btn-sm"><i class="fas fa-file-pdf"></i> Exportar PDF</a>
+                <a href="<?php echo BASE_URL; ?>index.php?action=nuevos_activos&subaction=listado" class="btn btn-secondary btn-sm"><i class="fas fa-undo"></i> Ver todas</a>
+            </div>
+        </div>
+        <form method="GET" action="<?php echo BASE_URL; ?>index.php" style="margin-top:.9rem; display:flex; gap:.75rem; align-items:flex-end; flex-wrap:wrap;">
+            <input type="hidden" name="action" value="nuevos_activos">
+            <input type="hidden" name="subaction" value="listado">
+            <input type="hidden" name="direccion" value="<?php echo htmlspecialchars($direccionFiltro); ?>">
+            <div class="form-group" style="margin:0;">
+                <label style="font-size:.8rem;">Mes (informe)</label>
+                <select name="mes">
+                    <option value="">(Usar rango)</option>
+                    <?php for ($m=1; $m<=12; $m++): ?>
+                        <option value="<?php echo $m; ?>" <?php echo ($mesSel===$m && $desdeSel==='' && $hastaSel==='')?'selected':''; ?>><?php echo $mesesN[$m]; ?></option>
+                    <?php endfor; ?>
+                </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+                <label style="font-size:.8rem;">Año</label>
+                <input type="number" name="anio" value="<?php echo $anioSel ?: date('Y'); ?>" min="2020" max="2035" style="width:100px;">
+            </div>
+            <div class="form-group" style="margin:0;">
+                <label style="font-size:.8rem;">Desde</label>
+                <input type="date" name="desde" value="<?php echo htmlspecialchars($desdeSel); ?>">
+            </div>
+            <div class="form-group" style="margin:0;">
+                <label style="font-size:.8rem;">Hasta</label>
+                <input type="date" name="hasta" value="<?php echo htmlspecialchars($hastaSel); ?>">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-sync"></i> Actualizar informe</button>
+        </form>
+        <small style="display:block; margin-top:.5rem; color:#64748b;">Periodo del informe: <?php echo htmlspecialchars($periodoTxt); ?>. Si diligencias rango de fechas, este tiene prioridad sobre mes/año.</small>
+    </div>
+</div>
+
+<?php if (!empty($indicadoresDireccion)): ?>
+<div class="card">
+    <div class="card-header"><h3><i class="fas fa-chart-pie"></i> Informe mensual - <?php echo htmlspecialchars($direccionFiltro); ?> (<?php echo $mesesN[$mesSel] . ' ' . $anioSel; ?>)</h3></div>
+    <div class="card-body">
+        <div class="stats-grid" style="margin-bottom:1rem;">
+            <div class="stat-card stat-info"><div class="stat-content"><h3><?php echo number_format((int)($indicadoresDireccion['totales']['total_activos'] ?? 0)); ?></h3><p>Total activos</p></div></div>
+            <div class="stat-card stat-success"><div class="stat-content"><h3>$<?php echo number_format((float)($indicadoresDireccion['totales']['valor_total'] ?? 0), 0, ',', '.'); ?></h3><p>Valor total</p></div></div>
+            <div class="stat-card stat-warning"><div class="stat-content"><h3>$<?php echo number_format((float)($indicadoresDireccion['totales']['dep_total'] ?? 0), 0, ',', '.'); ?></h3><p>Depreciación acum.</p></div></div>
+            <div class="stat-card stat-primary"><div class="stat-content"><h3>$<?php echo number_format((float)($indicadoresDireccion['totales']['valor_libro_total'] ?? $indicadoresDireccion['totales']['vl_total'] ?? 0), 0, ',', '.'); ?></h3><p>Valor en libros</p></div></div>
+        </div>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:1rem; margin-bottom:1rem;">
+            <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:1rem;"><canvas id="chartDirEstado"></canvas></div>
+            <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:1rem;"><canvas id="chartDirValor"></canvas></div>
+            <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:1rem;"><canvas id="chartDirDep"></canvas></div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead><tr><th>Estado</th><th>Cantidad</th><th>Valor Total</th><th>Dep. Acumulada</th><th>Valor en Libros</th></tr></thead>
+                <tbody>
+                    <?php foreach ($indicadoresDireccion['porEstado'] ?? [] as $row): 
+                        $estadoNom = $estados[$row['estado']] ?? $row['estado']; ?>
+                    <tr>
+                        <td><?php echo htmlspecialchars($estadoNom); ?></td>
+                        <td><?php echo number_format((int)$row['total']); ?></td>
+                        <td>$<?php echo number_format((float)($row['valor_total'] ?? 0), 0, ',', '.'); ?></td>
+                        <td>$<?php echo number_format((float)($row['dep_acumulada'] ?? 0), 0, ',', '.'); ?></td>
+                        <td>$<?php echo number_format((float)($row['valor_libro_total'] ?? 0), 0, ',', '.'); ?></td>
+                    </tr>
+                    <?php endforeach; ?>
+                    <?php if (empty($indicadoresDireccion['porEstado'])): ?>
+                    <tr><td colspan="5" class="text-center">Sin datos para el periodo seleccionado.</td></tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
         </div>
     </div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+(function(){
+    const porEstado = <?php echo json_encode(array_values($indicadoresDireccion['porEstado'] ?? [])); ?>;
+    const labels = porEstado.map(r => {
+        const m = <?php echo json_encode($estados); ?>;
+        return m[r.estado] || r.estado || 'Sin estado';
+    });
+    const colores = ['#10b981','#f59e0b','#ef4444','#6b7280','#3b82f6','#8b5cf6','#ec4899','#14b8a6'];
+    const mk = (id, type, label, data, color) => {
+        const el = document.getElementById(id); if(!el) return;
+        new Chart(el, { type, data: { labels, datasets: [{ label, data, backgroundColor: type==='doughnut'?colores:color, borderWidth: 1 }] },
+            options: { responsive:true, plugins:{ legend:{ display: type==='doughnut', position:'bottom' }, title:{ display:true, text:label } }, scales: type==='doughnut'?{}:{ y:{ beginAtZero:true } } } });
+    };
+    mk('chartDirEstado','doughnut','Activos por estado', porEstado.map(r=>+r.total), '#3b82f6');
+    mk('chartDirValor','bar','Valor total por estado', porEstado.map(r=>+(r.valor_total||0)), '#10b981');
+    mk('chartDirDep','bar','Depreciación acumulada por estado', porEstado.map(r=>+(r.dep_acumulada||0)), '#ef4444');
+})();
+</script>
+<?php endif; ?>
 <?php endif; ?>
 
 <?php

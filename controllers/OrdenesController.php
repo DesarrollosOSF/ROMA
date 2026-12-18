@@ -48,7 +48,7 @@ class OrdenesController {
             'busqueda' => $_GET['busqueda'] ?? '',
             'creado_por' => isset($_GET['creado_por']) && $_GET['creado_por'] !== '' ? (int)$_GET['creado_por'] : ''
         ];
-        // En la web: por defecto no mostrar órdenes finalizadas (solo si el usuario filtra por "Finalizado")
+        // En la web: por defecto no mostrar órdenes cerradas, rechazadas o devueltas
         if ($estado_get === '') {
             $filtros['excluir_finalizado_por_defecto'] = true;
         }
@@ -185,10 +185,10 @@ class OrdenesController {
             ];
             
             $estados = defined('ORDER_STATES') ? ORDER_STATES : [
-                'recibido' => 'Recibido',
-                'en_proceso' => 'En Proceso',
+                'solicitado' => 'solicitado',
+                'en_ejecucion' => 'En Ejecucion',
                 'rechazado' => 'Rechazado',
-                'finalizado' => 'Finalizado'
+                'cerrado' => 'cerrado'
             ];
 
             // Cargar rutas (mismas que las categorías)
@@ -552,7 +552,7 @@ class OrdenesController {
             header('Location: index.php?action=ordenes&subaction=editar&id=' . $id);
             exit;
         }
-        $estado_proceso = $_POST['estado_proceso'] ?? 'recibido';
+        $estado_proceso = $_POST['estado_proceso'] ?? 'solicitado';
         if (!array_key_exists($estado_proceso, ORDER_STATES)) {
             $estado_proceso = $orden_actual['estado_proceso'];
         }
@@ -1151,9 +1151,9 @@ class OrdenesController {
                 $estadisticas[$operario_id] = [
                     'nombre' => $operario_nombre,
                     'total' => 0,
-                    'recibido' => 0,
-                    'en_proceso' => 0,
-                    'finalizado' => 0,
+                    'solicitado' => 0,
+                    'en_ejecucion' => 0,
+                    'cerrado' => 0,
                     'rechazado' => 0,
                     'critica' => 0,
                     'alta' => 0,
@@ -1180,7 +1180,7 @@ class OrdenesController {
             // Contar atrasadas
             $fecha_limite = new DateTime($orden['fecha_limite_ejecucion']);
             $hoy = new DateTime();
-            if ($fecha_limite < $hoy && $orden['estado_proceso'] !== 'finalizado') {
+            if ($fecha_limite < $hoy && $orden['estado_proceso'] !== 'cerrado') {
                 $estadisticas[$operario_id]['atrasadas']++;
             }
         }

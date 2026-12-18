@@ -1252,7 +1252,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!selectEstado || !evidenciaWrapper || !evidenciaInput) {
             return;
         }
-        const requiere = selectEstado.value === 'finalizado';
+        const requiere = selectEstado.value === 'cerrado';
         evidenciaWrapper.style.display = requiere ? 'block' : 'none';
         evidenciaInput.required = requiere;
         if (!requiere) {
@@ -1334,7 +1334,7 @@ function cambiarEstado(event) {
         return;
     }
 
-    if (selectEstado && selectEstado.value === 'finalizado') {
+    if (selectEstado && selectEstado.value === 'cerrado') {
         if (!evidenciaInput || !evidenciaInput.files || evidenciaInput.files.length === 0) {
             errorDiv.textContent = 'Adjunte una evidencia fotográfica para finalizar la orden.';
             errorDiv.style.display = 'block';

@@ -115,6 +115,24 @@ function fichaFila($icono, $etiqueta, $valorHtml) {
             echo fichaFila('id-card', 'Trabajador asociado', $trabHtml);
             ?>
             <?php echo fichaFila('warehouse', 'Bodega', htmlspecialchars($activo['almacen_nombre'] ?? '' ?: 'N/A')); ?>
+            <?php if (!empty($activo['fecha_adquisicion'])): ?>
+                <?php echo fichaFila('calendar', 'Fecha de Adquisición', date('d/m/Y', strtotime($activo['fecha_adquisicion']))); ?>
+            <?php endif; ?>
+            <?php if (!empty($activo['vida_util_anos'])): ?>
+                <?php echo fichaFila('clock', 'Vida Útil', (int)$activo['vida_util_anos'] . ' años'); ?>
+            <?php endif; ?>
+            <?php if (!empty($activo['valor_residual'])): ?>
+                <?php echo fichaFila('dollar-sign', 'Valor Residual', '$' . number_format((float)$activo['valor_residual'], 2)); ?>
+            <?php endif; ?>
+            <?php if (!empty($activo['metodo_depreciacion'])): ?>
+                <?php echo fichaFila('calculator', 'Método Depreciación', ucfirst($activo['metodo_depreciacion'])); ?>
+            <?php endif; ?>
+            <?php if (!empty($activo['depreciacion_acumulada'])): ?>
+                <?php echo fichaFila('chart-line', 'Depreciación Acumulada', '$' . number_format((float)$activo['depreciacion_acumulada'], 2)); ?>
+            <?php endif; ?>
+            <?php if (!empty($activo['valor_libro'])): ?>
+                <?php echo fichaFila('book', 'Valor en Libros', '$' . number_format((float)$activo['valor_libro'], 2)); ?>
+            <?php endif; ?>
         </div>
     </div>
 </div>
@@ -248,7 +266,13 @@ function fichaFila($icono, $etiqueta, $valorHtml) {
 
 <?php if (Usuario::esAdminGeneral($_SESSION['usuario_rol'] ?? '')): ?>
 <div class="card card-full">
-    <div class="card-header"><h3><i class="fas fa-shield-alt"></i> Historial de Cambios (Auditoría)</h3></div>
+    <div class="card-header">
+        <h3><i class="fas fa-shield-alt"></i> Historial de Cambios (Auditoría)</h3>
+        <div style="display:flex; gap:.5rem; flex-wrap:wrap;">
+            <a href="<?php echo BASE_URL; ?>index.php?action=nuevos_activos&subaction=exportar_auditoria&id=<?php echo (int)$activo['id_nuevo_activo']; ?>&formato=xls" class="btn btn-success" style="font-size:.8rem;"><i class="fas fa-file-excel"></i> Excel</a>
+            <a href="<?php echo BASE_URL; ?>index.php?action=nuevos_activos&subaction=exportar_auditoria&id=<?php echo (int)$activo['id_nuevo_activo']; ?>&formato=pdf" target="_blank" class="btn btn-danger" style="font-size:.8rem;"><i class="fas fa-file-pdf"></i> PDF</a>
+        </div>
+    </div>
     <div class="card-body">
         <?php if (empty($historial)): ?>
             <div class="empty-state"><i class="fas fa-shield-alt"></i><p>Sin movimientos</p></div>
@@ -276,6 +300,38 @@ function fichaFila($icono, $etiqueta, $valorHtml) {
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
+    </div>
+</div>
+<?php endif; ?>
+
+<?php if (!empty($historialDepreciacion)): ?>
+<div class="card card-full" style="margin-bottom:1.25rem;">
+    <div class="card-header"><h3><i class="fas fa-chart-line"></i> Historial de Depreciación Mensual</h3></div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Mes</th>
+                        <th>Depreciación Mensual</th>
+                        <th>Depreciación Acumulada</th>
+                        <th>Valor Libro</th>
+                        <th>Fecha Cálculo</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($historialDepreciacion ?? [] as $d): ?>
+                    <tr>
+                        <td><?php echo date('m/Y', strtotime($d['mes'] ?? '')); ?></td>
+                        <td><?php echo number_format((float)($d['depreciacion_mensual'] ?? 0), 2); ?></td>
+                        <td><?php echo number_format((float)($d['depreciacion_acumulada'] ?? 0), 2); ?></td>
+                        <td><?php echo number_format((float)($d['valor_libro'] ?? 0), 2); ?></td>
+                        <td><?php echo !empty($d['fecha_calculo']) ? date('d/m/Y H:i', strtotime($d['fecha_calculo'])) : ''; ?></td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 <?php endif; ?>
